@@ -138,7 +138,19 @@ function CaseChapters({ prefix, labels }: { prefix: string; labels: string[] }) 
       if (hit) setActive(Number(hit.target.getAttribute('data-ch')));
     }, { rootMargin: '-25% 0px -60% 0px' });
     labels.forEach((_, i) => { const el = document.getElementById(`${prefix}-${i + 1}`); if (el) io.observe(el); });
-    return () => io.disconnect();
+    // Stack the chapters: each sticks (bottom-aligned when taller than the screen) and the next slides over it.
+    const els = labels.map((_, i) => document.getElementById(`${prefix}-${i + 1}`)).filter((e): e is HTMLElement => !!e);
+    const place = () => els.forEach((el, i) => {
+      const narrow = innerWidth <= 960;
+      const top = Math.min(narrow ? 140 : 96, innerHeight - el.offsetHeight - 24);
+      el.style.top = `${top}px`;
+      el.style.zIndex = String(i + 2);
+    });
+    place();
+    const ro = new ResizeObserver(place);
+    els.forEach(el => ro.observe(el));
+    addEventListener('resize', place);
+    return () => { io.disconnect(); ro.disconnect(); removeEventListener('resize', place); };
   }, [prefix, labels]);
   return <nav className="chapters" aria-label="Chapters"><small>Chapters</small>{labels.map((l, i) => <button key={l} className={active === i ? 'active' : ''} onClick={() => document.getElementById(`${prefix}-${i + 1}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{l}</button>)}</nav>;
 }
