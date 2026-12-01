@@ -193,12 +193,23 @@ function SiteHeader({ onSwitch }: { onSwitch: () => void }) {
   const [current, setCurrent] = useState('home');
   useEffect(() => {
     const ids = navItems.flatMap(i => i[2]);
-    const io = new IntersectionObserver(entries => {
-      const hit = entries.filter(e => e.isIntersecting).sort((x, y) => y.intersectionRatio - x.intersectionRatio)[0];
-      if (hit) setCurrent(hit.target.id);
-    }, { rootMargin: '-40% 0px -50% 0px', threshold: [0, 0.01] });
-    ids.forEach(id => { const el = document.getElementById(id); if (el) io.observe(el); });
-    return () => io.disconnect();
+    let queued = 0;
+    const update = () => {
+      queued = 0;
+      const line = window.innerHeight * 0.4;
+      let best = 'home', bestTop = -Infinity;
+      for (const id of ids) {
+        const top = document.getElementById(id)?.getBoundingClientRect().top;
+        if (top !== undefined && top <= line && top > bestTop) { best = id; bestTop = top; }
+      }
+      if (window.scrollY > 0 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) best = 'contact';
+      setCurrent(best);
+    };
+    const queue = () => { if (!queued) queued = requestAnimationFrame(update); };
+    window.addEventListener('scroll', queue, { passive: true });
+    window.addEventListener('resize', queue);
+    queue();
+    return () => { window.removeEventListener('scroll', queue); window.removeEventListener('resize', queue); cancelAnimationFrame(queued); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [role]);
   const isActive = (ids: string[]) => ids.includes(current);
@@ -256,7 +267,7 @@ function Gate({ onPick }: { onPick: (r: Role) => void }) {
 }
 
 function Footer({ label = 'PORTFOLIO / 2026' }: { label?: string }) {
-  return <footer id="contact" className="connect"><div className="footer-intro"><h2>CONNECT WITH ME</h2><p>Available for design, development, and collaborative product work.</p></div><div className="contact-links"><Magnetic><a href={profile.linkedin} target="_blank" rel="noreferrer"><Linkedin /> LINKEDIN</a></Magnetic><Magnetic><a href={profile.github} target="_blank" rel="noreferrer"><Github /> GITHUB</a></Magnetic><Magnetic><a href={profile.website} target="_blank" rel="noreferrer"><ExternalLink /> WEBSITE</a></Magnetic><Magnetic><a href={`mailto:${profile.email}`}><Mail /> EMAIL</a></Magnetic></div><div className="footer-signoff"><strong>{label}</strong><small>KAUNG KHANT KO / 2026</small></div></footer>;
+  return <footer id="contact" className="connect"><div className="footer-intro"><h2>GOT A ROLE OR A PROJECT?</h2><p>I'm open to design and development work. Send me the short version and I'll take it from there.</p><div className="footer-cta"><a className="cta-main" href={mailto}><Mail aria-hidden="true" /> Email me</a><a className="cta-alt" href={profile.cvUrl} target="_blank" rel="noreferrer">View my CV <ExternalLink aria-hidden="true" /></a></div></div><div className="contact-links"><Magnetic><a href={profile.linkedin} target="_blank" rel="noreferrer"><Linkedin /> LINKEDIN</a></Magnetic><Magnetic><a href={profile.github} target="_blank" rel="noreferrer"><Github /> GITHUB</a></Magnetic></div><div className="footer-signoff"><strong>{label}</strong><small>KAUNG KHANT KO / 2026</small></div></footer>;
 }
 
 const introPanels = [
@@ -294,6 +305,8 @@ function IntroWipe() {
   </div>;
 }
 
+const mailto = `mailto:${profile.email}?subject=${encodeURIComponent('Hello Kaung, about a role or project')}`;
+
 const heroCopy: Record<Role, { kicker: string; lines: [string, string, string]; lead: string; tag: string }> = {
   all: { tag: 'OPEN TO WEB + DESIGN ROLES', kicker: 'CS STUDENT · JUNIOR GRAPHIC DESIGNER · YANGON', lines: ['DESIGN IT.', 'BUILD IT.', 'SHIP IT.'], lead: "I'm Kaung. I draw the thing, then I code the thing. Branding, UI/UX, full-stack apps and the odd security tool — made with care, shipped on time." },
   designer: { tag: 'OPEN TO DESIGN ROLES', kicker: 'JUNIOR GRAPHIC DESIGNER · AUSTON COLLEGE · YANGON', lines: ['DRAW IT.', 'BRAND IT.', 'SHIP IT.'], lead: "I'm Kaung. I make ideas feel visible: branding, posters, packaging, social and interfaces that people actually enjoy using." },
@@ -307,7 +320,8 @@ function Landing() {
     <div className="landing-main">
       <div className="landing-copy" key={role}><span className="availability">● {c.tag}</span><p className="kicker">{c.kicker}</p>
         <h1 aria-label={c.lines.join(' ')}><Roll text={c.lines[0]} delay={.2} /><br /><Roll text={c.lines[1]} delay={.5} /><br /><span className="hl"><Roll text={c.lines[2]} delay={.8} /></span></h1>
-        <p className="lead">{c.lead}</p></div>
+        <p className="lead">{c.lead}</p>
+        <div className="hero-cta"><button type="button" className="cta-main" onClick={() => go('/case-studies')}>See my work <ArrowRight aria-hidden="true" /></button><a className="cta-alt" href={mailto}><Mail aria-hidden="true" /> Hire me</a><a className="cta-link" href={profile.cvUrl} target="_blank" rel="noreferrer">View CV <ExternalLink aria-hidden="true" /></a></div></div>
       <Desk />
     </div>
   </section>;
