@@ -7,13 +7,6 @@ const HIDE_LANGUAGES = new Set(['PLpgSQL']);
 /** Hand-picked projects shown on the developer route, newest first. */
 const FEATURED: { repo: string; title: string; blurb: string; homepage?: string }[] = [
   {
-    repo: 'Pyan-Thone',
-    title: 'Pyan Thone',
-    blurb:
-      'Trusted second-hand marketplace with condition evidence on every listing and verified seller trust — built for the Cursor AI Hackathon Myanmar.',
-    homepage: 'https://pyan-thone-sigma.vercel.app',
-  },
-  {
     repo: 'SafeMind',
     title: 'SafeMind',
     blurb: 'A cybersecurity MVP focused on practical, everyday online safety for people who are not security experts.',
@@ -23,6 +16,25 @@ const FEATURED: { repo: string; title: string; blurb: string; homepage?: string 
     title: 'Augorithm',
     blurb: 'Visual pseudocode editor, flowchart generator, and algorithm runner that helps students see how code executes.',
   },
+  {
+    repo: 'MacLinker',
+    title: 'MacLinker',
+    blurb: 'One keyboard and mouse across your Macs: an open-source alternative to Universal Control over Wi-Fi, Ethernet or USB-C.',
+  },
+];
+
+/**
+ * Smaller builds worth a look. This is an allowlist on purpose: new, test and
+ * half-finished repos never show up here unless they are added by hand.
+ * Projects with their own case study (Austonian Hub, Pyan Thone) stay out.
+ */
+const MORE: { repo: string; title: string; blurb: string }[] = [
+  { repo: 'nothing-phone', title: 'Nothing Phone toolkit', blurb: 'Diagnostic and repair command-line toolkit for Nothing and CMF phones, over ADB.' },
+  { repo: 'Ktool', title: 'Ktool', blurb: 'Ethical security toolkit for learning reconnaissance and analysis in a controlled lab.' },
+  { repo: 'climate-risk-prototype', title: 'Climate Risk', blurb: 'Prototype for modeling and visualizing climate-related risk data.' },
+  { repo: 'Bee', title: 'Bee', blurb: 'Home service booking that connects customers with service providers.' },
+  { repo: 'BizMap', title: 'BizMap', blurb: "Map of van routes and township locations for Yangon's sales teams." },
+  { repo: 'hexora', title: 'Hexora', blurb: 'Lightweight lyrics site for finding, organizing and reading songs in one place.' },
 ];
 
 export type FeaturedRepo = {
@@ -83,7 +95,7 @@ export function useGitHub() {
     };
   }, []);
 
-  const featured: FeaturedRepo[] = FEATURED.map(f => {
+  const resolve = (f: { repo: string; title: string; blurb: string; homepage?: string }): FeaturedRepo => {
     const r = data.repos.find(x => x.name.toLowerCase() === f.repo.toLowerCase());
     return {
       name: f.repo,
@@ -94,7 +106,7 @@ export function useGitHub() {
       url: r?.url ?? `${data.profileUrl}/${f.repo}`,
       homepage: f.homepage ?? r?.homepage ?? '',
     };
-  });
+  };
 
-  return { ...data, featured, live };
+  return { ...data, featured: FEATURED.map(resolve), more: MORE.map(resolve), live };
 }

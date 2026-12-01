@@ -559,13 +559,6 @@ section.sage,section.blue,section.forest,section.credentials,.skills-section,sec
 .wall-label .wl-note{border-color:rgba(17,17,17,.35)}
 .gallery-empty{color:#fff}
 
-/* Donato */
-.donato-badge{background:var(--ink);color:#fff;border:2px solid var(--ink);border-radius:6px;rotate:-3deg;box-shadow:0 18px 30px -14px rgba(0,0,0,.6);min-height:260px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:24px;text-align:center}
-.donato-badge b{font:400 clamp(34px,4.4vw,56px) 'Silkscreen',monospace;color:var(--yellow);letter-spacing:.02em}
-.donato-badge i{font:800 clamp(30px,4vw,48px) 'Archivo',sans-serif;font-style:normal;font-stretch:118%;letter-spacing:-.03em}
-.donato-badge small{font:500 12px 'IBM Plex Mono',monospace;color:#b8e35a;margin-top:10px}
-.project-feature.donato{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:44px;align-items:center}
-@media(max-width:800px){.project-feature.donato{grid-template-columns:1fr}}
 .project-feature .pill.gold{display:inline-flex;margin-top:18px;text-decoration:none}
 
 /* Pyan Thone hero: blueprint blue + marketplace stickers */
@@ -886,7 +879,6 @@ html,body{overflow-x:clip}
 /* ===== Mobile clean-up ===== */
 #austonian-hub .case-cta{background:var(--yellow)!important;color:var(--ink)!important}
 .live-list{grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr))}
-.code-more{display:none}
 @media(max-width:640px){
   /* rhythm */
   .section,.case-section{padding-block:60px}
@@ -937,8 +929,6 @@ html,body{overflow-x:clip}
   .project-list{gap:14px!important}
   .project-chip{padding:20px 18px!important;min-height:0!important}
   .project-group{margin-block:34px 14px}
-  .code-list:not(.open)>:nth-child(n+7){display:none}
-  .code-more{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;margin-top:16px;border:2px solid var(--ink);border-radius:999px;background:var(--ink);color:#fff;font-weight:700;cursor:pointer}
   .project-chip .repo-links a{min-height:44px;display:inline-flex;align-items:center;gap:8px;padding-right:14px}
   .repo-all{min-height:44px;display:inline-flex;align-items:center}
   /* case studies */
