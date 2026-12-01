@@ -436,7 +436,7 @@ function SuYetDesigns() {
 
 function SkillsSection() {
   return <section id="skills" className="section skills-section">
-    <Reveal><SectionTitle index="★" eyebrow="MY TOOLKIT" title="THE TOOLS I PLAY WITH." copy="Drag the orbit, poke a tile. Design apps for making things look right, AI tools for making them ship faster." /></Reveal>
+    <Reveal><SectionTitle index="★" eyebrow="MY TOOLKIT" title="THE TOOLS I PLAY WITH." copy="Poke a key, it presses back. Design apps for making things look right, AI tools and editors for making them ship faster." /></Reveal>
     <div className="skills-layout">
       <div className="skills-3d"><Suspense fallback={<div className="lanyard-fallback" />}><SceneGuard><SkillsOrbit /></SceneGuard></Suspense></div>
       <StaggerGrid className="skill-grid">{tools.map((t, i) => <motion.article key={t.name} variants={fadeUp} className="skill-card" style={{ '--tool': t.color, rotate: [-4, 3, -3, 5, -5, 3, -4, 4, -3][i % 9] } as unknown as React.CSSProperties} whileHover={{ y: -8, rotate: 0, scale: 1.04 }} whileTap={{ scale: .97 }}>

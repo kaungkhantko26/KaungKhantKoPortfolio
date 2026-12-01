@@ -684,3 +684,5 @@ html,body{overflow-x:clip}
 .chapter-head{margin-bottom:36px}
 .chapters{z-index:40}
 @media(max-width:960px){.chapter{border-radius:16px}}
+
+.skills-3d{background:var(--ink)!important;background-image:radial-gradient(rgba(255,255,255,.12) 1.2px,transparent 1.4px)!important;background-size:20px 20px!important;cursor:default!important;height:min(600px,86vw)!important}

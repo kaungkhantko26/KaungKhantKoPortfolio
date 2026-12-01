@@ -1,5 +1,5 @@
 import { Canvas, useFrame } from '@react-three/fiber';
-import { Billboard, Float, OrbitControls, RoundedBox } from '@react-three/drei';
+import { RoundedBox } from '@react-three/drei';
 import { useEffect, useRef, useState } from 'react';
 import { CanvasTexture, SRGBColorSpace, type Group } from 'three';
 import { tools } from '../data/skills';
@@ -48,54 +48,59 @@ function useLabelTexture(text: string) {
   return tex;
 }
 
-function Node({ tool, angle, radius }: { tool: Tool; angle: number; radius: number }) {
+const keyColors: Record<string, string> = {
+  Claude: '#ff7a45', Codex: '#7ed957', Framer: '#3046FF', 'VS Code': '#1fa2ff', Cursor: '#F6C445',
+  Figma: '#a259ff', Photoshop: '#31a8ff', Illustrator: '#ff9a00', Notion: '#ff7eb3',
+};
+
+function Key({ tool, x, z, i }: { tool: Tool; x: number; z: number; i: number }) {
+  const g = useRef<Group>(null);
   const [hover, setHover] = useState(false);
-  const ref = useRef<Group>(null);
+  const [down, setDown] = useState(false);
   const logo = useLogoTexture(tool.logo);
   const label = useLabelTexture(tool.name);
-  useFrame((_, dt) => {
-    if (!ref.current) return;
-    const s = hover ? 1.25 : 1;
-    ref.current.scale.setScalar(ref.current.scale.x + (s - ref.current.scale.x) * Math.min(1, dt * 8));
+  useFrame((st, dt) => {
+    if (!g.current) return;
+    const idle = Math.sin(st.clock.elapsedTime * 1.4 + i * 0.7) * 0.04;
+    const target = (down ? -0.22 : hover ? 0.28 : 0) + idle;
+    g.current.position.y += (target - g.current.position.y) * Math.min(1, dt * 14);
   });
   return (
-    <group position={[Math.cos(angle) * radius, Math.sin(angle * 2) * 0.35, Math.sin(angle) * radius]}>
-      <Float speed={2} floatIntensity={1.2} rotationIntensity={0.3}>
-        <Billboard>
-          <group ref={ref} onPointerOver={() => setHover(true)} onPointerOut={() => setHover(false)}>
-            <RoundedBox args={[1, 1, 0.3]} radius={0.16} smoothness={4}>
-              <meshStandardMaterial color="#ffffff" roughness={0.6} />
-            </RoundedBox>
-            {logo && <mesh position={[0, 0, 0.16]} renderOrder={5}><planeGeometry args={[0.6, 0.6]} /><meshBasicMaterial map={logo} transparent toneMapped={false} /></mesh>}
-            {label && <mesh position={[0, -0.95, 0.05]} renderOrder={20}><planeGeometry args={[1.6, 0.4]} /><meshBasicMaterial map={label} transparent toneMapped={false} depthTest={false} /></mesh>}
-          </group>
-        </Billboard>
-      </Float>
+    <group position={[x, 0, z]}>
+      <group ref={g} onPointerOver={e => { e.stopPropagation(); setHover(true); document.body.style.cursor = 'pointer'; }} onPointerOut={() => { setHover(false); setDown(false); document.body.style.cursor = ''; }} onPointerDown={e => { e.stopPropagation(); setDown(true); }} onPointerUp={() => setDown(false)}>
+        <RoundedBox args={[1.7, 0.7, 1.7]} radius={0.14} position={[0, 0.35, 0]}><meshStandardMaterial color={keyColors[tool.name] ?? tool.color} roughness={0.4} emissive={keyColors[tool.name] ?? tool.color} emissiveIntensity={0.25} /></RoundedBox>
+        <RoundedBox args={[1.5, 0.22, 1.5]} radius={0.1} position={[0, 0.8, 0]}><meshStandardMaterial color="#ffffff" roughness={0.35} emissive="#ffffff" emissiveIntensity={0.55} /></RoundedBox>
+        {logo && <mesh position={[0, 0.925, 0]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[0.95, 0.95]} /><meshBasicMaterial map={logo} transparent toneMapped={false} /></mesh>}
+      </group>
+      {label && <mesh position={[0, 0.02, 1.12]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[1.6, 0.4]} /><meshBasicMaterial map={label} transparent toneMapped={false} /></mesh>}
     </group>
   );
 }
 
-function Ring() {
+function Board() {
   const g = useRef<Group>(null);
-  useFrame((_, dt) => { if (g.current) g.current.rotation.y += dt * 0.18; });
+  useFrame((st, dt) => {
+    if (!g.current) return;
+    const k = Math.min(1, dt * 3);
+    g.current.rotation.x += (st.pointer.y * -0.12 - g.current.rotation.x) * k;
+    g.current.rotation.y += (st.pointer.x * 0.28 - g.current.rotation.y) * k;
+  });
+  const step = 2.15;
   return (
-    <group ref={g} rotation={[0.25, 0, 0]}>
-      {tools.map((t, i) => <Node key={t.name} tool={t} angle={(i / tools.length) * Math.PI * 2} radius={3.4} />)}
-      <mesh rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[3.4, 0.01, 8, 200]} /><meshBasicMaterial color="#111111" transparent opacity={0.35} /></mesh>
+    <group ref={g}>
+      <RoundedBox args={[7.9, 0.3, 7.9]} radius={0.2} position={[0, -0.45, 0]}><meshStandardMaterial color="#111111" roughness={0.6} /></RoundedBox>
+      <RoundedBox args={[7.6, 0.3, 7.6]} radius={0.18} position={[0, -0.2, 0]}><meshStandardMaterial color="#FFF3CF" roughness={0.8} emissive="#FFE9A8" emissiveIntensity={0.35} /></RoundedBox>
+      {tools.map((t, i) => <Key key={t.name} tool={t} i={i} x={((i % 3) - 1) * step} z={(Math.floor(i / 3) - 1) * step - 0.2} />)}
     </group>
   );
 }
 
 export default function SkillsOrbit() {
   return (
-    <Canvas camera={{ position: [0, 1.6, 10.5], fov: 38 }} dpr={[1, 1.6]} gl={{ alpha: true, antialias: true }}>
-      <ambientLight intensity={1.1} />
-      <directionalLight position={[3, 5, 4]} intensity={1.2} />
-      <Float speed={1.5} floatIntensity={0.8}>
-        <mesh renderOrder={-10} scale={0.8}><icosahedronGeometry args={[0.9, 1]} /><meshBasicMaterial color="#111111" wireframe transparent opacity={0.25} depthWrite={false} depthTest={false} /></mesh>
-      </Float>
-      <Ring />
-      <OrbitControls enableZoom={false} enablePan={false} minPolarAngle={Math.PI / 3} maxPolarAngle={(Math.PI * 2) / 3} />
+    <Canvas camera={{ position: [0, 9, 10.5], fov: 36 }} onCreated={({ camera }) => camera.lookAt(0, 0, 0.3)} dpr={[1, 1.6]} gl={{ alpha: true, antialias: true }}>
+      <ambientLight intensity={1.5} />
+      <directionalLight position={[4, 9, 5]} intensity={1.9} />
+      <Board />
     </Canvas>
   );
 }
