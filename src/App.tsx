@@ -316,7 +316,7 @@ const heroCopy: Record<Role, { kicker: string; lines: [string, string, string]; 
 function Landing() {
   const role = useContext(RoleContext);
   const c = heroCopy[role];
-  return <section id="home" className="landing page"><IntroWipe /><div className="hero-3d" aria-hidden="true"><Suspense fallback={null}><SceneGuard><HeroScene /></SceneGuard></Suspense></div>
+  return <section id="home" className="landing page"><IntroWipe /><div className="hero-3d" aria-hidden="true"><Suspense fallback={null}><SceneGuard><HeroScene role={role} /></SceneGuard></Suspense></div>
     <div className="landing-main">
       <div className="landing-copy" key={role}><span className="availability">● {c.tag}</span><p className="kicker">{c.kicker}</p>
         <h1 aria-label={c.lines.join(' ')}><Roll text={c.lines[0]} delay={.2} /><br /><Roll text={c.lines[1]} delay={.5} /><br /><span className="hl"><Roll text={c.lines[2]} delay={.8} /></span></h1>
