@@ -17,10 +17,10 @@ function Node({ tool, angle, radius }: { tool: (typeof tools)[number]; angle: nu
       <Float speed={2} floatIntensity={1.2} rotationIntensity={0.5}>
         <Billboard><group ref={ref} onPointerOver={() => setHover(true)} onPointerOut={() => setHover(false)}>
           <RoundedBox args={[1, 1, 0.3]} radius={0.16} smoothness={4}>
-            <meshStandardMaterial color={tool.color} roughness={0.35} metalness={0.15} />
+            <meshStandardMaterial color="#ffffff" roughness={0.6} />
           </RoundedBox>
           <Html center transform distanceFactor={4.2} position={[0, 0, 0.18]} style={{ pointerEvents: 'none' }}>
-            <span style={{ color: tool.ink, font: '700 34px "Space Grotesk",sans-serif' }}>{tool.mark}</span>
+            <img src={tool.logo} alt="" width={64} height={64} style={{ display: 'block' }} />
           </Html>
           <Html center distanceFactor={8} position={[0, -0.85, 0]} style={{ pointerEvents: 'none' }}>
             <span className="orbit-label">{tool.name}</span>
@@ -48,7 +48,7 @@ export default function SkillsOrbit() {
       <ambientLight intensity={0.9} />
       <directionalLight position={[3, 5, 4]} intensity={1.5} />
       <Float speed={1.5} floatIntensity={0.8}>
-        <mesh><icosahedronGeometry args={[0.9, 1]} /><meshStandardMaterial color="#f8c900" wireframe /></mesh>
+        <mesh><icosahedronGeometry args={[0.9, 1]} /><meshStandardMaterial color="#111111" wireframe /></mesh>
       </Float>
       <Ring />
       <OrbitControls enableZoom={false} enablePan={false} minPolarAngle={Math.PI / 3} maxPolarAngle={(Math.PI * 2) / 3} />

@@ -75,6 +75,50 @@ function go(path: RoutePath) {
   el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
+const SPRING = { type: 'spring' as const, stiffness: 150, damping: 15 };
+
+function Roll({ text, delay = 0 }: { text: string; delay?: number }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const inView = useInView(ref, { once: true, margin: '-5%' });
+  let n = 0;
+  return <span ref={ref} aria-label={text}>{text.split(' ').map((word, wi) => <span key={wi} className="roll-word" aria-hidden="true">{[...word].map((ch, ci) => <motion.i key={ci} initial={false} animate={inView ? { y: 0, opacity: 1 } : { y: '110%', opacity: 0 }} transition={{ ...SPRING, delay: delay + (n++) * 0.025 }}>{ch}</motion.i>)}{'\u00a0'}</span>)}</span>;
+}
+
+function Magnetic({ children }: { children: ReactNode }) {
+  const x = useMotionValue(0), y = useMotionValue(0);
+  const sx = useSpring(x, { stiffness: 150, damping: 15 }), sy = useSpring(y, { stiffness: 150, damping: 15 });
+  return <motion.span className="magnetic" style={{ x: sx, y: sy }}
+    onMouseMove={e => { const r = e.currentTarget.getBoundingClientRect(); x.set((e.clientX - r.left - r.width / 2) * 0.3); y.set((e.clientY - r.top - r.height / 2) * 0.3); }}
+    onMouseLeave={() => { x.set(0); y.set(0); }}>{children}</motion.span>;
+}
+
+function FlowFill() {
+  const ref = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start 85%', 'end 60%'] });
+  const scaleX = useSpring(scrollYProgress, { stiffness: 150, damping: 15 });
+  return <div ref={ref} className="flow-fill" aria-hidden="true"><motion.i style={{ scaleX }} /></div>;
+}
+
+const deskKeys: [string, RoutePath, string, string][] = [
+  ['DESIGN', '/design', '#F6C445', '> opening design.app ... 12 posters, 1 case study. ok'],
+  ['CODE', '/developer', '#ffffff', '> git log --oneline ... 32 repos, mostly shipped. ok'],
+  ['SKILLS', '/skills', '#ff8a3d', '> ls ~/toolkit ... claude codex framer figma ps ai notion'],
+  ['WORK', '/case-study/austonian-hub', '#ff9ec4', '> cat all-projects.txt ... go on, have a look'],
+  ['SAY HI', '/contact', '#b8e35a', '> mail kaung ... he replies fast. promise.'],
+];
+
+function Desk() {
+  const [msg, setMsg] = useState("> hello, i'm kaung.\n> i draw the thing, then i code the thing.\n> press a key. any key. (not the red one, there is no red one)");
+  return <motion.div className="desk" initial={{ y: 40, opacity: 0, rotate: -8 }} animate={{ y: 0, opacity: 1, rotate: -3 }} transition={{ ...SPRING, delay: .3 }}>
+    <div className="sticky">psst — keys work as nav!</div>
+    <div className="desk-term"><header><i /><i /><i />kaung.exe</header><pre>{msg}</pre></div>
+    <div className="desk-keys" role="navigation" aria-label="Quick navigation">{deskKeys.map(([label, path, color, line]) => <motion.button key={label} className="key" style={{ '--k': color } as React.CSSProperties}
+      initial={{ y: 0, boxShadow: '0 6px 0 #111' }} whileHover={{ y: -2, boxShadow: '0 8px 0 #111' }} whileTap={{ y: 6, boxShadow: '0 0px 0 #111' }} transition={SPRING}
+      onMouseEnter={() => setMsg(line)} onFocus={() => setMsg(line)} onClick={() => { setMsg(line); setTimeout(() => go(path), 260); }}>{label}</motion.button>)}</div>
+    <div className="sticker">INSERT COIN</div>
+  </motion.div>;
+}
+
 function Reveal({ children, className = '', delay = 0 }: { children: ReactNode; className?: string; delay?: number }) {
   return <motion.div className={className} initial={{ opacity: 0, y: 34 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-8%' }} transition={{ duration: .7, delay, ease: [0.22, 1, 0.36, 1] }}>{children}</motion.div>;
 }
@@ -108,7 +152,7 @@ function SiteHeader() {
 }
 
 function Footer({ label = 'PORTFOLIO / 2026' }: { label?: string }) {
-  return <footer id="contact" className="connect"><div className="footer-intro"><h2>CONNECT WITH ME</h2><p>Available for design, development, and collaborative product work.</p></div><div className="contact-links"><a href={profile.linkedin} target="_blank" rel="noreferrer"><Linkedin /> LINKEDIN</a><a href={profile.github} target="_blank" rel="noreferrer"><Github /> GITHUB</a><a href={profile.website} target="_blank" rel="noreferrer"><ExternalLink /> WEBSITE</a><a href={`mailto:${profile.email}`}><Mail /> EMAIL</a></div><div className="footer-signoff"><strong>{label}</strong><small>KAUNG KHANT KO / 2026</small></div></footer>;
+  return <footer id="contact" className="connect"><div className="footer-intro"><h2>CONNECT WITH ME</h2><p>Available for design, development, and collaborative product work.</p></div><div className="contact-links"><Magnetic><a href={profile.linkedin} target="_blank" rel="noreferrer"><Linkedin /> LINKEDIN</a></Magnetic><Magnetic><a href={profile.github} target="_blank" rel="noreferrer"><Github /> GITHUB</a></Magnetic><Magnetic><a href={profile.website} target="_blank" rel="noreferrer"><ExternalLink /> WEBSITE</a></Magnetic><Magnetic><a href={`mailto:${profile.email}`}><Mail /> EMAIL</a></Magnetic></div><div className="footer-signoff"><strong>{label}</strong><small>KAUNG KHANT KO / 2026</small></div></footer>;
 }
 
 const introPanels = [
@@ -147,11 +191,12 @@ function IntroWipe() {
 }
 
 function Landing() {
-  return <section id="home" className="landing page"><IntroWipe /><div className="hero-3d" aria-hidden="true"><Suspense fallback={null}><SceneGuard><HeroScene /></SceneGuard></Suspense></div><div className="dot-grid" />
+  return <section id="home" className="landing page"><IntroWipe /><div className="hero-3d" aria-hidden="true"><Suspense fallback={null}><SceneGuard><HeroScene /></SceneGuard></Suspense></div>
     <div className="landing-main">
-      <motion.div className="landing-copy" variants={stagger} initial="hidden" animate="show"><motion.span variants={fadeUp} className="availability">OPEN TO WEB + DESIGN ROLES</motion.span><motion.p variants={fadeUp} className="kicker">CS STUDENT · JUNIOR GRAPHIC DESIGNER · YANGON</motion.p><motion.h1 variants={fadeUp}>IDEAS, DESIGNED<br />&amp; <em>DEVELOPED.</em></motion.h1><motion.p variants={fadeUp} className="lead">I combine visual design and programming to create practical digital products—branding, UI/UX, full-stack web apps, and cybersecurity tools.</motion.p></motion.div>
-      <motion.div className="constellation" initial={{ scale: .9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: .8, delay: .2, ease: [0.22, 1, 0.36, 1] }}><motion.span animate={{ y: [0, -8, 0] }} transition={{ duration: 4.5, repeat: Infinity, ease: 'easeInOut' }} whileHover={{ y: -6 }} className="design">DESIGN</motion.span><motion.span animate={{ y: [0, -10, 0] }} transition={{ duration: 5.5, repeat: Infinity, ease: 'easeInOut', delay: .4 }} whileHover={{ y: -6 }} className="code">CODE</motion.span><motion.span animate={{ y: [0, -7, 0] }} transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut', delay: .8 }} whileHover={{ y: -6 }} className="research">RESEARCH</motion.span><motion.span animate={{ y: [0, -9, 0] }} transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut', delay: 1.2 }} whileHover={{ scale: 1.08 }} className="ship">SHIP</motion.span></motion.div>
-      <motion.div className="route-picker" variants={stagger} initial="hidden" whileInView="show" viewport={inViewOnce}><RouteCard number="01" title="GRAPHIC DESIGN" subtitle="Brand identity · UI/UX · Artwork" path="/design" tone="blue" /><RouteCard number="02" title="COMPUTER SCIENCE" subtitle="Web apps · AI · Open source" path="/developer" tone="dark" /></motion.div>
+      <div className="landing-copy"><span className="availability">● OPEN TO WEB + DESIGN ROLES</span><p className="kicker">CS STUDENT · JUNIOR GRAPHIC DESIGNER · YANGON</p>
+        <h1 aria-label="Design it. Build it. Ship it."><Roll text="DESIGN IT." delay={.2} /><br /><Roll text="BUILD IT." delay={.5} /><br /><span className="hl"><Roll text="SHIP IT." delay={.8} /></span></h1>
+        <p className="lead">I'm Kaung. I draw the thing, then I code the thing. Branding, UI/UX, full-stack apps and the odd security tool — made with care, shipped on time.</p></div>
+      <Desk />
     </div>
   </section>;
 }
@@ -167,12 +212,8 @@ function CredentialsLanyard() {
   </section>;
 }
 
-function RouteCard({ number, title, subtitle, path, tone }: { number: string; title: string; subtitle: string; path: RoutePath; tone: string }) {
-  return <motion.button variants={fadeUp} className={`route-card ${tone}`} onClick={() => go(path)} whileHover={{ y: -8 }} whileTap={{ scale: .985 }}><span>{number}</span><h2>{title}</h2><p>{subtitle}</p><b>VIEW ROUTE <ArrowRight /></b></motion.button>;
-}
-
 function SectionTitle({ index, eyebrow, title, copy }: { index: string; eyebrow: string; title: string; copy?: string }) {
-  return <div className="section-heading"><span>{index} / {eyebrow}</span><h2>{title}</h2>{copy && <p>{copy}</p>}</div>;
+  return <div className="section-heading"><span>{index} / {eyebrow}</span><h2><Roll text={title} /></h2>{copy && <p>{copy}</p>}</div>;
 }
 
 function DesignRoute() {
@@ -195,7 +236,7 @@ function DeveloperRoute() {
     <section className="section cream"><Reveal><SectionTitle index="01" eyebrow="ABOUT THE DEVELOPER" title="CODE WITH CONTEXT." /></Reveal><div className="about-grid"><p className="big-copy">Creative developer, AI product builder, and Junior Graphic Designer studying Computer Science, with experience across responsive web apps, desktop software, PWAs, APIs, and command-line tools.</p><StaggerGrid className="dev-stats"><motion.article variants={fadeUp}><strong><CountUp value={gh.publicRepos} /></strong><span>PUBLIC REPOSITORIES</span></motion.article><motion.article variants={fadeUp}><strong><CountUp value={gh.deployedCount} /></strong><span>LIVE DEPLOYMENTS</span></motion.article><motion.article variants={fadeUp}><strong><CountUp value={gh.languages.length || programmingLanguages.length} /></strong><span>LANGUAGES USED</span></motion.article><motion.article variants={fadeUp}><strong>∞</strong><span>CURIOSITY</span></motion.article></StaggerGrid></div><StaggerGrid className="developer-profile-grid"><motion.article variants={fadeUp} className="ai-status-card"><small>AI ENGINEER STATUS</small><h3>ACTIVE + BUILDING</h3><p>Developing practical AI applications and open to AI, software, and product engineering opportunities.</p></motion.article><motion.article variants={fadeUp}><small>SPOKEN LANGUAGES</small><h3>COMMUNICATION</h3><ul>{profile.languages.map(language => <li key={language.name}><b>{language.name}</b><span>{language.level}</span></li>)}</ul></motion.article><motion.article variants={fadeUp}><small>PROGRAMMING LANGUAGES</small><h3>CORE STACK</h3><div className="language-tags">{stackLanguages.map(language => <span key={language}>{language}</span>)}</div></motion.article></StaggerGrid></section>
     <section className="section forest"><Reveal><SectionTitle index="02" eyebrow="FEATURED PROJECTS" title="FROM REPO TO REAL WORLD." copy={`A few builds worth opening — ${gh.publicRepos} public repositories in total on github.com/${gh.login}.`} /></Reveal><StaggerGrid className="repo-grid">{gh.featured.map((r, i) => <motion.article key={r.name} variants={fadeUp} whileHover={{ y: -8 }} className={i === 2 ? 'wide' : ''}><span>{String(i + 1).padStart(2, '0')}</span><h3>{r.title}</h3><p>{r.description}</p><div>{r.language && <b>{r.language}</b>}{r.stars > 0 && <b><Star /> {r.stars}</b>}</div><div className="repo-links"><a href={r.url} target="_blank" rel="noreferrer">CODE <Github /></a>{r.homepage && <a href={r.homepage} target="_blank" rel="noreferrer">LIVE <ExternalLink /></a>}</div></motion.article>)}</StaggerGrid><a className="repo-all" href={`${gh.profileUrl}?tab=repositories`} target="_blank" rel="noreferrer">ALL {gh.publicRepos} REPOSITORIES ON GITHUB <ArrowRight /></a></section>
     <section className="section blue"><Reveal><SectionTitle index="03" eyebrow="SELECTED PROJECT · HACKATHON" title="A WEEKEND BUILD THAT SHIPPED." /></Reveal><motion.article className="hack-feature" whileHover={{ y: -5 }}><div className="hack-panel"><b>CURSOR AI HACKATHON MYANMAR</b><img className="hack-logo" src="/pyan-thone/logo.webp" alt="Pyan Thone" width={164} height={164} /><span>UI/UX + FRONTEND · AUGUST 2026</span></div><div><h3>PYAN THONE</h3><p>A trusted second-hand marketplace with condition evidence on every listing and verified seller trust scores—buy and sell used products safely with people nearby. Bilingual EN / မြန်မာ.</p><div className="hack-tags"><b>Leadership</b><b>Frontend</b><b>Figma</b></div><div className="hack-actions"><a className="primary" href="https://pyan-thone-sigma.vercel.app" target="_blank" rel="noreferrer">OPEN LIVE DEMO <ExternalLink /></a><button className="ghost" onClick={() => go('/case-study/cursor-ai-hackathon')}>READ CASE STUDY <ArrowRight /></button></div></div></motion.article></section>
-    <section className="section cream"><Reveal><SectionTitle index="04" eyebrow="PRODUCT THINKING" title="HOW I TURN A PROBLEM INTO A SYSTEM." /></Reveal><div className="system-flow">{['DISCOVER', 'DEFINE', 'BUILD', 'OPERATE'].map((x, i) => <article key={x}><span>0{i + 1}</span><h3>{x}</h3><p>{['Clarify users, risks, and failures.', 'Make interfaces, data, and scope explicit.', 'Ship in small, testable modules.', 'Measure, document, and improve.'][i]}</p></article>)}</div></section>
+    <section className="section cream"><Reveal><SectionTitle index="04" eyebrow="PRODUCT THINKING" title="HOW I TURN A PROBLEM INTO A SYSTEM." /></Reveal><div className="system-flow"><FlowFill />{['DISCOVER', 'DEFINE', 'BUILD', 'OPERATE'].map((x, i) => <article key={x}><span>0{i + 1}</span><h3>{x}</h3><p>{['Clarify users, risks, and failures.', 'Make interfaces, data, and scope explicit.', 'Ship in small, testable modules.', 'Measure, document, and improve.'][i]}</p></article>)}</div></section>
     <section className="section blue"><Reveal><SectionTitle index="05" eyebrow="EXPERIENCE + EDUCATION" title="SHIPPING SOFTWARE. LEARNING IN PUBLIC." /></Reveal><div className="experience-card"><div><small>RECENT EXPERIENCE</small><h3>Computer Science Student</h3><p>Full-stack development, software engineering, cybersecurity, and practical product work.</p><h3>KBZPay Student Ambassador</h3><p>Campus outreach, communication, and brand representation.</p></div><pre>{`NOW\n- Building agent-friendly tools\n- Security education work\n- Shipping bilingual products\n- Open to Web Developer roles`}</pre></div></section>
   </div>;
 }
@@ -251,7 +292,7 @@ function HackathonCaseStudy() {
     </section>
     <section className="case-section forest"><div className="slogan-band"><Reveal><h2>Give your belongings a <em>new life</em>.</h2></Reveal><p>Pyan Thone — ပြန်သုံး, “use again.” The name is the promise: nothing good gets thrown away while someone nearby still wants it.</p></div></section>
     <section className="case-section cream"><Reveal><SectionTitle index="03" eyebrow="THE SOLUTION" title="MAKE TRUST VISIBLE BEFORE THE SALE." /></Reveal>
-      <div className="system-flow">{hackSolutions.map(([title, body], i) => <article key={title}><span>0{i + 1}</span><h3>{title}</h3><p>{body}</p></article>)}</div>
+      <div className="system-flow"><FlowFill />{hackSolutions.map(([title, body], i) => <article key={title}><span>0{i + 1}</span><h3>{title}</h3><p>{body}</p></article>)}</div>
       <div className="principle-row">{['Condition badge on every card', 'Distance + rating at a glance', 'EN / မြန်မာ toggle', 'Payment held in escrow'].map(x => <span key={x}>{x}</span>)}</div>
     </section>
     <section className="case-section blue"><Reveal><SectionTitle index="04" eyebrow="DEMO" title="TRY THE LIVE PROTOTYPE." copy="Built inside the hackathon window with Cursor—front to back, bilingual, deployed." /></Reveal>
@@ -305,8 +346,8 @@ function SkillsSection() {
     <Reveal><SectionTitle index="★" eyebrow="MY TOOLKIT" title="THE TOOLS I PLAY WITH." copy="Drag the orbit, poke a tile. Design apps for making things look right, AI tools for making them ship faster." /></Reveal>
     <div className="skills-layout">
       <div className="skills-3d"><Suspense fallback={<div className="lanyard-fallback" />}><SceneGuard><SkillsOrbit /></SceneGuard></Suspense></div>
-      <StaggerGrid className="skill-grid">{tools.map((t, i) => <motion.article key={t.name} variants={fadeUp} className="skill-card" style={{ '--tool': t.color, '--ink': t.ink, '--tilt': `${[-2.5, 2, -1.5, 2.5, -2, 1.5, -1][i]}deg` } as React.CSSProperties} whileHover={{ y: -8, rotate: 0, scale: 1.04 }} whileTap={{ scale: .97 }}>
-        <motion.span className="skill-mark" animate={{ y: [0, -6, 0], rotate: [0, i % 2 ? 6 : -6, 0] }} transition={{ duration: 3 + i * .4, repeat: Infinity, ease: 'easeInOut' }}>{t.mark}</motion.span>
+      <StaggerGrid className="skill-grid">{tools.map((t, i) => <motion.article key={t.name} variants={fadeUp} className="skill-card" style={{ '--tool': t.color, rotate: [-4, 3, -3, 5, -5, 3, -4][i] } as unknown as React.CSSProperties} whileHover={{ y: -8, rotate: 0, scale: 1.04 }} whileTap={{ scale: .97 }}>
+        <motion.span className="skill-mark" animate={{ y: [0, -6, 0], rotate: [0, i % 2 ? 6 : -6, 0] }} transition={{ duration: 3 + i * .4, repeat: Infinity, ease: 'easeInOut' }}><img src={t.logo} alt="" width={30} height={30} /></motion.span>
         <h3>{t.name}</h3><small>{t.group}</small><p>{t.note}</p>
       </motion.article>)}</StaggerGrid>
     </div>
