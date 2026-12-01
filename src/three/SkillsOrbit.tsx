@@ -1,12 +1,58 @@
 import { Canvas, useFrame } from '@react-three/fiber';
-import { Billboard, Float, Html, OrbitControls, RoundedBox } from '@react-three/drei';
-import { useRef, useState } from 'react';
-import type { Group } from 'three';
+import { Billboard, Float, OrbitControls, RoundedBox } from '@react-three/drei';
+import { useEffect, useRef, useState } from 'react';
+import { CanvasTexture, SRGBColorSpace, type Group } from 'three';
 import { tools } from '../data/skills';
 
-function Node({ tool, angle, radius }: { tool: (typeof tools)[number]; angle: number; radius: number }) {
+type Tool = (typeof tools)[number];
+
+function useLogoTexture(src: string) {
+  const [tex, setTex] = useState<CanvasTexture | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const img = new Image();
+    img.onload = () => {
+      if (!alive) return;
+      const c = document.createElement('canvas');
+      c.width = c.height = 256;
+      c.getContext('2d')!.drawImage(img, 0, 0, 256, 256);
+      const t = new CanvasTexture(c);
+      t.colorSpace = SRGBColorSpace;
+      t.anisotropy = 8;
+      setTex(t);
+    };
+    img.width = img.height = 256;
+    img.src = src;
+    return () => { alive = false; };
+  }, [src]);
+  return tex;
+}
+
+function useLabelTexture(text: string) {
+  const [tex, setTex] = useState<CanvasTexture | null>(null);
+  useEffect(() => {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 128;
+    const g = c.getContext('2d')!;
+    g.font = '600 58px "IBM Plex Mono", ui-monospace, monospace';
+    const w = g.measureText(text).width + 70;
+    g.fillStyle = '#111111';
+    g.beginPath(); g.roundRect((512 - w) / 2, 22, w, 84, 42); g.fill();
+    g.fillStyle = '#ffffff';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(text, 256, 66);
+    const t = new CanvasTexture(c);
+    t.colorSpace = SRGBColorSpace;
+    setTex(t);
+  }, [text]);
+  return tex;
+}
+
+function Node({ tool, angle, radius }: { tool: Tool; angle: number; radius: number }) {
   const [hover, setHover] = useState(false);
   const ref = useRef<Group>(null);
+  const logo = useLogoTexture(tool.logo);
+  const label = useLabelTexture(tool.name);
   useFrame((_, dt) => {
     if (!ref.current) return;
     const s = hover ? 1.25 : 1;
@@ -14,18 +60,16 @@ function Node({ tool, angle, radius }: { tool: (typeof tools)[number]; angle: nu
   });
   return (
     <group position={[Math.cos(angle) * radius, Math.sin(angle * 2) * 0.35, Math.sin(angle) * radius]}>
-      <Float speed={2} floatIntensity={1.2} rotationIntensity={0.5}>
-        <Billboard><group ref={ref} onPointerOver={() => setHover(true)} onPointerOut={() => setHover(false)}>
-          <RoundedBox args={[1, 1, 0.3]} radius={0.16} smoothness={4}>
-            <meshStandardMaterial color="#ffffff" roughness={0.6} />
-          </RoundedBox>
-          <Html center transform distanceFactor={4.2} position={[0, 0, 0.18]} style={{ pointerEvents: 'none' }}>
-            <img src={tool.logo} alt="" width={64} height={64} style={{ display: 'block' }} />
-          </Html>
-          <Html center distanceFactor={8} position={[0, -0.85, 0]} style={{ pointerEvents: 'none' }}>
-            <span className="orbit-label">{tool.name}</span>
-          </Html>
-        </group></Billboard>
+      <Float speed={2} floatIntensity={1.2} rotationIntensity={0.3}>
+        <Billboard>
+          <group ref={ref} onPointerOver={() => setHover(true)} onPointerOut={() => setHover(false)}>
+            <RoundedBox args={[1, 1, 0.3]} radius={0.16} smoothness={4}>
+              <meshStandardMaterial color="#ffffff" roughness={0.6} />
+            </RoundedBox>
+            {logo && <mesh position={[0, 0, 0.16]}><planeGeometry args={[0.6, 0.6]} /><meshBasicMaterial map={logo} transparent toneMapped={false} /></mesh>}
+            {label && <mesh position={[0, -0.95, 0.05]}><planeGeometry args={[1.6, 0.4]} /><meshBasicMaterial map={label} transparent toneMapped={false} /></mesh>}
+          </group>
+        </Billboard>
       </Float>
     </group>
   );
@@ -37,16 +81,16 @@ function Ring() {
   return (
     <group ref={g} rotation={[0.25, 0, 0]}>
       {tools.map((t, i) => <Node key={t.name} tool={t} angle={(i / tools.length) * Math.PI * 2} radius={3} />)}
-      <mesh rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[3, 0.01, 8, 200]} /><meshBasicMaterial color="#f3f1ec" transparent opacity={0.35} /></mesh>
+      <mesh rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[3, 0.01, 8, 200]} /><meshBasicMaterial color="#111111" transparent opacity={0.35} /></mesh>
     </group>
   );
 }
 
 export default function SkillsOrbit() {
   return (
-    <Canvas camera={{ position: [0, 1.6, 8.5], fov: 38 }} dpr={[1, 1.6]} gl={{ alpha: true, antialias: true }}>
-      <ambientLight intensity={0.9} />
-      <directionalLight position={[3, 5, 4]} intensity={1.5} />
+    <Canvas camera={{ position: [0, 1.6, 9.5], fov: 38 }} dpr={[1, 1.6]} gl={{ alpha: true, antialias: true }}>
+      <ambientLight intensity={1.1} />
+      <directionalLight position={[3, 5, 4]} intensity={1.2} />
       <Float speed={1.5} floatIntensity={0.8}>
         <mesh><icosahedronGeometry args={[0.9, 1]} /><meshStandardMaterial color="#111111" wireframe /></mesh>
       </Float>

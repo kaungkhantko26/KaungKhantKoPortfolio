@@ -581,3 +581,27 @@ section.sage,section.blue,section.forest,section.credentials,.skills-section,sec
 #pyan-thone .tag-trust{left:-36px;bottom:70px;background:var(--yellow);font:500 12px 'IBM Plex Mono',monospace;padding:7px 12px;border-radius:999px;rotate:-6deg}
 #pyan-thone .tag-note{right:-18px;bottom:-22px;background:#ffb3d1;font:700 22px 'Caveat',cursive;padding:6px 14px;border-radius:4px;rotate:4deg}
 @media(max-width:960px){#pyan-thone .case-brand{justify-self:start;margin:30px 24px 0}}
+
+/* responsive fixes: hero container is already centered at 1600px */
+.landing-main{padding-inline:clamp(20px,5vw,96px)!important;max-width:1600px;width:100%}
+.landing h1{font-size:clamp(40px,min(7vw,11vh),112px)}
+.landing-copy{min-width:0}
+@media(max-width:960px){
+  .landing-main{padding-top:104px!important;gap:28px}
+  .landing h1{font-size:clamp(40px,13vw,84px)}
+  .desk{justify-self:center;width:min(480px,100%);margin-top:20px}
+  .sticky{right:-6px;top:-40px}.sticker{left:-6px}
+  .section-heading::before{left:-6px}
+  .site-header .brand{font-size:12px}
+}
+@media(max-width:560px){
+  .desk-keys{padding:14px;gap:8px}.key{height:60px;font-size:11px}
+  .availability{font-size:11px}
+  .skills-3d{min-height:300px;height:80vw;rotate:0deg}
+  .section-heading h2{font-size:clamp(34px,10vw,52px)}
+  .connect .footer-intro h2{font-size:clamp(36px,11vw,60px)}
+  .contact-links a{font-size:18px!important;padding:12px 20px!important;min-height:52px}
+  .project-feature,.hack-feature{padding:48px 18px 24px!important}
+  .experience-card>div,.experience-card pre{rotate:0deg}
+}
+html,body{overflow-x:hidden}
