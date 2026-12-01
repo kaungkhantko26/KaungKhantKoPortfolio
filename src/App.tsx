@@ -1,5 +1,8 @@
 import { AnimatePresence, MotionConfig, animate, motion, useInView, useMotionValue, useReducedMotion, useScroll, useSpring } from 'framer-motion';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ExternalLink, Github, Linkedin, Mail, Menu, Star, X } from 'lucide-react';
+import BrandGuidelines from './BrandGuidelines';
+import CaseStudies, { isCaseId, openCase } from './CaseStudies';
+import DonatoCase from './DonatoCase';
 import { Component, Suspense, createContext, lazy, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { tools } from './data/skills';
 import { certifications, profile } from './data/profile';
@@ -47,12 +50,12 @@ function CountUp({ value, suffix = '' }: { value: number; suffix?: string }) {
   return <span ref={ref}>{shown}{suffix}</span>;
 }
 
-type RoutePath = '/' | '/skills' | '/design' | '/developer' | '/case-study/austonian-hub' | '/case-study/cursor-ai-hackathon' | '/design/su-yet-designs' | '/credentials' | '/contact';
+type RoutePath = '/' | '/skills' | '/design' | '/developer' | '/case-study/austonian-hub' | '/case-study/cursor-ai-hackathon' | '/design/su-yet-designs' | '/design/donato' | '/design/brand-guidelines' | '/case-studies' | '/credentials' | '/contact';
 
 const sectionFor: Record<RoutePath, string> = {
   '/': 'home', '/skills': 'skills', '/design': 'design', '/developer': 'developer',
   '/case-study/austonian-hub': 'austonian-hub', '/case-study/cursor-ai-hackathon': 'pyan-thone',
-  '/design/su-yet-designs': 'su-yet', '/credentials': 'credentials', '/contact': 'contact',
+  '/design/su-yet-designs': 'su-yet', '/design/donato': 'donato-case', '/design/brand-guidelines': 'brand-guidelines', '/case-studies': 'case-studies', '/credentials': 'credentials', '/contact': 'contact',
 };
 
 const colors = ['#06245f', '#f8c900', '#f7f3ec', '#eef2f7', '#d94a4a'];
@@ -69,10 +72,15 @@ const wireframes = screens.map(([name], index) => [name, `/austonian/lf-${['home
 
 function go(path: RoutePath) {
   const id = sectionFor[path];
-  const el = document.getElementById(id);
-  if (!el) return;
-  history.replaceState(null, '', path === '/' ? '/' : `/#${id}`);
-  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const isCase = isCaseId(id);
+  if (isCase) openCase(id);
+  // A case study only mounts once picked, so give it a moment before scrolling.
+  setTimeout(() => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    history.replaceState(null, '', path === '/' ? '/' : `/#${id}`);
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, isCase ? 60 : 0);
 }
 
 const SPRING = { type: 'spring' as const, stiffness: 150, damping: 15 };
@@ -103,13 +111,13 @@ const deskKeys: [string, RoutePath, string, string][] = [
   ['DESIGN', '/design', '#F6C445', '> opening design.app ... 12 posters, 1 case study. ok'],
   ['CODE', '/developer', '#ffffff', '> git log --oneline ... 32 repos, mostly shipped. ok'],
   ['SKILLS', '/skills', '#ff8a3d', '> ls ~/toolkit ... claude codex framer figma ps ai notion'],
-  ['WORK', '/case-study/austonian-hub', '#ff9ec4', '> cat all-projects.txt ... go on, have a look'],
+  ['WORK', '/case-studies', '#ff9ec4', '> cat all-projects.txt ... go on, have a look'],
   ['SAY HI', '/contact', '#b8e35a', '> mail kaung ... he replies fast. promise.'],
 ];
 
 function Desk() {
   const role = useContext(RoleContext);
-  const keys = deskKeys.filter(k => !(role === 'designer' && k[0] === 'CODE') && !(role === 'developer' && k[0] === 'DESIGN')).map(k => k[0] === 'WORK' && role === 'developer' ? ['WORK', '/case-study/cursor-ai-hackathon', k[2], '> cat pyan-thone.md ... a weekend build that shipped'] as typeof k : k);
+  const keys = deskKeys.filter(k => !(role === 'designer' && k[0] === 'CODE') && !(role === 'developer' && k[0] === 'DESIGN'));
   const [msg, setMsg] = useState("> hello, i'm kaung.\n> i draw the thing, then i code the thing.\n> press a key. any key. (not the red one, there is no red one)");
   return <motion.div className="desk" initial={{ y: 40, opacity: 0, rotate: -8 }} animate={{ y: 0, opacity: 1, rotate: -3 }} transition={{ ...SPRING, delay: .3 }}>
     <div className="sticky">psst — keys work as nav!</div>
@@ -171,9 +179,9 @@ function storedRole(): Role | null {
 function navFor(role: Role): [string, RoutePath, string[]][] {
   return [
     ['Home', '/', ['home']], ['Skills', '/skills', ['skills']],
-    ...(role !== 'developer' ? [['Design', '/design', ['design', 'su-yet', 'donato']] as [string, RoutePath, string[]]] : []),
+    ...(role !== 'developer' ? [['Design', '/design', ['design', 'donato', 'brand-guidelines', 'su-yet']] as [string, RoutePath, string[]]] : []),
     ...(role !== 'designer' ? [['Developer', '/developer', ['developer']] as [string, RoutePath, string[]]] : []),
-    ['Case studies', role === 'developer' ? '/case-study/cursor-ai-hackathon' : '/case-study/austonian-hub', role === 'developer' ? ['pyan-thone', 'all-projects'] : role === 'designer' ? ['austonian-hub', 'all-projects'] : ['austonian-hub', 'pyan-thone', 'all-projects']],
+    ['Case studies', '/case-studies', ['case-studies', 'all-projects']],
     ['Contact', '/contact', ['credentials', 'contact']],
   ];
 }
@@ -216,15 +224,33 @@ function Gate({ onPick }: { onPick: (r: Role) => void }) {
     { role: 'developer', title: 'DEVELOPER', sub: 'Web apps · AI · security tools', color: '#c9ef7a' },
   ];
   return <div className="gate" role="dialog" aria-modal="true" aria-labelledby="gate-title">
+    <div className="gate-layout">
+    <section className="gate-about" aria-labelledby="gate-name">
+      <motion.figure className="gate-photo" initial={{ y: 30, rotate: -7 }} animate={{ y: 0, rotate: -3 }} transition={{ ...SPRING, delay: .1 }}><img src="/profile/kaung.webp" alt="Portrait of Kaung Khant Ko" width={400} height={400} /><figcaption>hi, that's me</figcaption></motion.figure>
+      <div className="gate-bio">
+        <span className="gate-tag">ABOUT ME · {profile.location.toUpperCase()}</span>
+        <h1 id="gate-name">{profile.name}</h1>
+        <p className="gate-role">Computer Science student + Junior Graphic Designer</p>
+        <p>I design the thing, then I build it. I study Computer Science at Auston College and work across branding, UI/UX, web apps and practical AI tools.</p>
+      </div>
+      <dl className="gate-facts">
+        <div><dt>Experience</dt><dd>Junior Graphic Designer, Fuxing Brothers<br />Student Ambassador, KBZPay</dd></div>
+        <div><dt>Core skills</dt><dd>React, TypeScript, Python<br />Figma, Photoshop, Illustrator</dd></div>
+        <div><dt>Languages</dt><dd>{profile.languages.map(l => l.name).join(', ')}</dd></div>
+        <div><dt>Recognition</dt><dd>{certifications.length} certificates<br />{profile.honors[0]}</dd></div>
+      </dl>
+      <div className="gate-actions"><a className="gate-cv" href={profile.cvUrl} target="_blank" rel="noreferrer">View my CV <ExternalLink aria-hidden="true" /></a><a href={`mailto:${profile.email}`}><Mail aria-hidden="true" /> Email me</a><a href={profile.linkedin} target="_blank" rel="noreferrer"><Linkedin aria-hidden="true" /> LinkedIn</a></div>
+    </section>
     <div className="gate-inner">
       <span className="gate-tag">KAUNG KHANT KO / PORTFOLIO</span>
-      <h1 id="gate-title"><Roll text="WHO'S VISITING?" /></h1>
+      <h2 id="gate-title"><Roll text="WHO'S VISITING?" /></h2>
       <p>Pick a side. I'll show you the right stuff. You can switch any time.</p>
       <div className="gate-choices">{choices.map((c, i) => <motion.button key={c.role} className="gate-key" style={{ '--k': c.color } as React.CSSProperties}
         initial={{ y: 40, opacity: 0, rotate: i ? 3 : -3 }} animate={{ y: 0, opacity: 1, rotate: i ? 2 : -2 }} transition={{ ...SPRING, delay: .3 + i * .1 }}
         whileHover={{ y: -4 }} whileTap={{ y: 8, boxShadow: '0 0 0 #111' }} onClick={() => onPick(c.role)}>
         <b>{c.title}</b><small>{c.sub}</small><span>PRESS <ArrowRight /></span></motion.button>)}</div>
       <button className="gate-all" onClick={() => onPick('all')}>or just show me everything →</button>
+    </div>
     </div>
   </div>;
 }
@@ -309,7 +335,7 @@ function DesignRoute() {
     <section className="section forest"><Reveal><SectionTitle index="02" eyebrow="SELECTED PROJECT" title="ONE REAL PROJECT. FULL DEPTH." /></Reveal><motion.article className="project-feature" whileHover={{ y: -5 }}><div className="project-images"><img src="/austonian/home.png" alt="Austonian Hub home screen" /><img src="/austonian/jobs.png" alt="Austonian Hub jobs screen" /></div><div><span>UI/UX CASE STUDY · GD 01</span><h3>AUSTONIAN HUB</h3><p>A single trusted place for the student day. Research, personas, information architecture, wireframes, high-fidelity UI, annotations, and mockups.</p><b>ROLE</b><strong>UI/UX DESIGNER + TEAM LEADER</strong><button className="pill gold" onClick={() => go('/case-study/austonian-hub')}>OPEN FULL CASE STUDY <ArrowRight /></button></div></motion.article></section>
     <section className="section sage"><Reveal><SectionTitle index="03" eyebrow="PRODUCT UI GALLERY" title="SCREEN BY SCREEN." /></Reveal><div className="phone-row">{screens.map(([name, src, note], i) => <motion.article key={name} initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * .06 }}><img src={src} alt={`${name} screen`} /><h3>{name}</h3><p>{note}</p></motion.article>)}</div></section>
     <section className="section blue"><Reveal><SectionTitle index="04" eyebrow="COLLECTION" title="SU YET DESIGNS." copy="A curated hall of editorial poster work for the SUYET publication—shown museum-style with wall labels and a full-size view." /></Reveal><motion.article className="project-feature" whileHover={{ y: -5 }}><div className="project-images su-yet-preview">{suYetPieces.slice(0, 3).map(p => <img key={p.no} src={p.src} alt={`${p.title} poster`} />)}</div><div><span>POSTER SERIES · {suYetPieces.length} WORK{suYetPieces.length === 1 ? '' : 'S'} · SYNCED FROM FIGMA</span><h3>SU YET DESIGNS</h3><p>Technology and privacy ideas as bold, bilingual visual essays—grey palette, one insistent red, English headline over Burmese body copy.</p><b>ROLE</b><strong>DESIGNER + ILLUSTRATOR</strong><button className="pill gold" onClick={() => go('/design/su-yet-designs')}>ENTER THE COLLECTION <ArrowRight /></button></div></motion.article></section>
-    <section id="donato" className="section blue"><Reveal><SectionTitle index="05" eyebrow="PROGRAMME · DONATO DESIGN" title="LEARNING THE CRAFT AT DONATO." copy="A design course platform for Yangon, and a project I took part in." /></Reveal><motion.article className="project-feature donato" whileHover={{ y: -5 }}><div className="donato-badge"><b>DONATO</b><i>DESIGN</i><small>PARTICIPANT · 2025</small></div><div><span>GRAPHIC DESIGN PROGRAMME · PARTICIPANT</span><h3>DONATO DESIGN</h3><p>Donato is a course platform concept for aspiring designers in Yangon: structured, affordable lessons for learners, and simple upload and progress tools for instructors. I took part as a participant and finished the Graphic Design Master Class, Master Adobe Photoshop and Master Adobe Illustrator. Full case study by Htet Aung Hlaing.</p><b>ROLE</b><strong>PARTICIPANT · GRAPHIC DESIGN</strong><a className="pill gold" href="https://htetaunghlaing.design/#work-donato" target="_blank" rel="noreferrer">SEE THE DONATO WORK <ExternalLink /></a></div></motion.article></section>
+    <section id="donato" className="section blue"><Reveal><SectionTitle index="05" eyebrow="PROGRAMME · DONATO DESIGN" title="LEARNING THE CRAFT AT DONATO." copy="A design course platform for Yangon, and a project I took part in." /></Reveal><motion.article className="project-feature donato" whileHover={{ y: -5 }}><div className="donato-badge"><b>DONATO</b><i>DESIGN</i><small>PARTICIPANT · 2025</small></div><div><span>GRAPHIC DESIGN PROGRAMME · PARTICIPANT</span><h3>DONATO DESIGN</h3><p>Donato is a course platform concept for aspiring designers in Yangon: structured, affordable lessons for learners, and simple upload and progress tools for instructors. I took part as a participant and finished the Graphic Design Master Class, Master Adobe Photoshop and Master Adobe Illustrator. The learning app was a team project; Htet Aung Hlaing has also published a case study of it.</p><b>ROLE</b><strong>PARTICIPANT · GRAPHIC DESIGN</strong><button className="pill gold" onClick={() => go('/design/donato')}>SEE THE DONATO WORK <ArrowRight /></button></div></motion.article></section>
     <section className="section credentials"><Reveal><SectionTitle index="06" eyebrow="DESIGN CERTIFICATES" title="TRAINED TO MAKE. CURIOUS ENOUGH TO KEEP LEARNING." /></Reveal><StaggerGrid className="certificate-grid">{designCerts.map(c => <motion.article variants={fadeUp} key={c.title} whileHover={{ y: -6 }}><small>{c.issued}</small><h3>{c.title}</h3><p>{c.issuer}</p></motion.article>)}</StaggerGrid></section>
   </div>;
 }
@@ -397,6 +423,20 @@ function HackathonCaseStudy() {
 }
 
 function SuYetDesigns() {
+  const wall = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Stick and stack the posters. A card taller than the screen sticks by its bottom edge, so its label can still be read.
+    const cards = [...(wall.current?.querySelectorAll<HTMLElement>('.artwork') ?? [])];
+    const place = () => cards.forEach((el, i) => {
+      el.style.top = `${Math.min((innerWidth <= 900 ? 88 : 96) + i * 6, innerHeight - el.offsetHeight - 16)}px`;
+      el.style.zIndex = String(i + 1);
+    });
+    place();
+    const ro = new ResizeObserver(place);
+    cards.forEach(el => ro.observe(el));
+    window.addEventListener('resize', place);
+    return () => { ro.disconnect(); window.removeEventListener('resize', place); };
+  }, []);
   const [active, setActive] = useState<number | null>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -412,7 +452,7 @@ function SuYetDesigns() {
   return <div id="su-yet" className="page museum-page"><section className="route-hero museum-hero"><div className="route-hero-inner"><div className="hero-copy"><p>KAUNG KHANT KO · COLLECTION 01</p><h1>SU YET<br />DESIGNS.</h1><p>A curated hall of editorial poster work—technology ideas translated into bold, bilingual visual essays for the SUYET publication.</p><span>ON VIEW · {suYetPieces.length} WORK{suYetPieces.length === 1 ? '' : 'S'} · YANGON</span></div><motion.div className="selected-card" initial={{ rotate: 3, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }}><small>THE COLLECTION</small><div>SU<br />YET<br />DESIGNS</div><b>{suYetPieces[0]?.year ?? '2026'}</b><p>POSTER · EDITORIAL · COLLAGE</p></motion.div><small className="scroll-label">ENTER THE GALLERY</small></div></section>
     <section className="section cream"><Reveal><SectionTitle index="00" eyebrow="CURATORIAL NOTE" title="ONE IDEA PER POSTER." copy="Each piece pairs a single technology idea with a constructed image—classical sculpture, salvaged hardware, working hands—rendered in a restrained grey palette cut by a single insistent red. English headline, Burmese body: the series is written for readers who move between both." /></Reveal></section>
     <section className="section forest museum-hall"><Reveal><SectionTitle index="01" eyebrow="MAIN GALLERY" title="ON THE WALL." /></Reveal>
-      <div className="gallery-wall">{suYetPieces.map((p, i) => <motion.figure key={p.no} className="artwork" initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-6%' }} transition={{ delay: i * .08, duration: .6 }}>
+      <div className="gallery-wall" ref={wall}>{suYetPieces.map((p, i) => <motion.figure key={p.no} className="artwork" initial={{ y: 30 }} whileInView={{ y: 0 }} viewport={{ once: true, margin: '-6%' }} transition={{ duration: .6 }}>
         <button className="frame" onClick={() => setActive(i)} aria-label={`View ${p.title} enlarged`}><img src={p.src} alt={`${p.title}${p.series ? ` — SUYET ${p.series}` : ''} poster`} width={1280} height={1280} loading={i < 2 ? 'eager' : 'lazy'} decoding="async" /></button>
         <figcaption className="wall-label"><span className="wl-no">{p.no}</span><h3>{p.title}</h3><p className="wl-meta">Kaung Khant Ko · {p.year}</p>{p.series && <p className="wl-series">SUYET · {p.series}</p>}<p className="wl-medium">{p.medium}</p>{p.note && <p className="wl-note">{p.note}</p>}</figcaption>
       </motion.figure>)}
@@ -449,6 +489,7 @@ function SkillsSection() {
 }
 
 function AllProjects() {
+  const [showAllCode, setShowAllCode] = useState(false);
   const role = useContext(RoleContext);
   const gh = useGitHub();
   const code = gh.repos.filter(r => r.name.toLowerCase() !== gh.login.toLowerCase());
@@ -459,7 +500,8 @@ function AllProjects() {
   const design = [
     { title: 'Austonian Hub', tag: 'UI/UX case study', text: 'Mobile student hub for Auston College: research, IA, wireframes and final UI.', go: '/case-study/austonian-hub' as RoutePath },
     { title: 'Su Yet Designs', tag: 'Poster series', text: 'Bilingual editorial posters for the SUYET tech publication.', go: '/design/su-yet-designs' as RoutePath },
-    { title: 'Donato Design', tag: 'Programme · participant', text: 'Graphic design programme: Master Class, Photoshop and Illustrator courses.', go: '/design' as RoutePath },
+    { title: 'Donato Design', tag: 'Programme · participant', text: 'Graphic design programme: Master Class, Photoshop and Illustrator courses, plus a team learning app case study.', go: '/design/donato' as RoutePath },
+    { title: 'Brand Guidelines', tag: 'The Meet Point + KiiiDev', text: 'Two 13-page brand books: logo, color, type, voice and product rules.', go: '/design/brand-guidelines' as RoutePath },
     { title: 'Pyan Thone', tag: 'Hackathon · UI/UX + frontend', text: 'Trusted second-hand marketplace built at Cursor AI Hackathon Myanmar.', go: '/case-study/cursor-ai-hackathon' as RoutePath },
   ];
   return <section id="all-projects" className="section cream all-projects">
@@ -469,7 +511,7 @@ function AllProjects() {
     {role !== 'designer' && <><h3 className="project-group">LIVE PRODUCTS</h3>
     <StaggerGrid className="project-list live-list">{live.map(l => <motion.a key={l.title} variants={fadeUp} className="project-chip live-chip" href={l.url} target="_blank" rel="noreferrer" whileHover={{ y: -6, rotate: -1 }}><img src={l.logo} alt={`${l.title} logo`} width={56} height={56} /><small>{l.tag}</small><h4>{l.title}</h4><p>{l.text}</p><b>VISIT LIVE <ExternalLink /></b></motion.a>)}</StaggerGrid></>}
     {role !== 'designer' && <><h3 className="project-group">CODE</h3>
-    <StaggerGrid className="project-list">{code.map(r => <motion.article key={r.name} variants={fadeUp} className="project-chip" whileHover={{ y: -6, rotate: 1 }}><small>{r.language || 'Project'}</small><h4 className={r.name.length > 13 ? 'long' : ''}>{r.name.replace(/[-_]/g, ' ')}</h4><p>{r.description ? (r.description.length > 110 ? r.description.slice(0, 107) + '…' : r.description) : 'Personal build on GitHub.'}</p><div className="repo-links"><a href={r.url} target="_blank" rel="noreferrer">CODE <Github /></a>{r.homepage && <a href={r.homepage} target="_blank" rel="noreferrer">LIVE <ExternalLink /></a>}</div></motion.article>)}</StaggerGrid></>}
+    <StaggerGrid className={`project-list code-list${showAllCode ? ' open' : ''}`}>{code.map(r => <motion.article key={r.name} variants={fadeUp} className="project-chip" whileHover={{ y: -6, rotate: 1 }}><small>{r.language || 'Project'}</small><h4 className={r.name.length > 13 ? 'long' : ''}>{r.name.replace(/[-_]/g, ' ')}</h4><p>{r.description ? (r.description.length > 110 ? r.description.slice(0, 107) + '…' : r.description) : 'Personal build on GitHub.'}</p><div className="repo-links"><a href={r.url} target="_blank" rel="noreferrer">CODE <Github /></a>{r.homepage && <a href={r.homepage} target="_blank" rel="noreferrer">LIVE <ExternalLink /></a>}</div></motion.article>)}</StaggerGrid>{code.length > 6 && <button type="button" className="code-more" aria-expanded={showAllCode} onClick={() => setShowAllCode(v => !v)}>{showAllCode ? 'Show fewer' : `Show all ${code.length} code projects`}</button>}</>}
   </section>;
 }
 
@@ -568,8 +610,9 @@ function App() {
   if (!role) return <MotionConfig reducedMotion="user"><Gate onPick={pick} /></MotionConfig>;
   return <RoleContext.Provider value={role}><MotionConfig reducedMotion="user"><a className="skip-link" href="#main">Skip to content</a><Cursor /><motion.div className="scroll-progress" style={{ scaleX }} /><ScrollRing /><SiteHeader onSwitch={openGate} />
     <main id="main"><Landing /><SkillsSection />
-      {role !== 'developer' && <><DesignRoute /><SuYetDesigns /><CaseStudy /></>}
-      {role !== 'designer' && <><DeveloperRoute /><HackathonCaseStudy /></>}
+      {role !== 'developer' && <><DesignRoute /><BrandGuidelines heading={<Reveal><SectionTitle index="07" eyebrow="BRAND GUIDELINES" title="BRANDS WITH THE RULES WRITTEN DOWN." copy="Two identity systems I made, cover to cover." /></Reveal>} /><SuYetDesigns /></>}
+      {role !== 'designer' && <DeveloperRoute />}
+      <CaseStudies heading={<Reveal><SectionTitle index="03" eyebrow="CASE STUDIES" title="PICK ONE FROM THE STACK." copy="Open any of the three, then come back and choose again." /></Reveal>} studies={{ 'austonian-hub': <CaseStudy />, 'pyan-thone': <HackathonCaseStudy />, 'donato-case': <DonatoCase /> }} />
       <AllProjects />
       {role !== 'designer' && <CredentialsLanyard />}
     </main>
