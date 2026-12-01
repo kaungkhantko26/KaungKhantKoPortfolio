@@ -66,8 +66,8 @@ function Node({ tool, angle, radius }: { tool: Tool; angle: number; radius: numb
             <RoundedBox args={[1, 1, 0.3]} radius={0.16} smoothness={4}>
               <meshStandardMaterial color="#ffffff" roughness={0.6} />
             </RoundedBox>
-            {logo && <mesh position={[0, 0, 0.16]}><planeGeometry args={[0.6, 0.6]} /><meshBasicMaterial map={logo} transparent toneMapped={false} /></mesh>}
-            {label && <mesh position={[0, -0.95, 0.05]}><planeGeometry args={[1.6, 0.4]} /><meshBasicMaterial map={label} transparent toneMapped={false} /></mesh>}
+            {logo && <mesh position={[0, 0, 0.16]} renderOrder={5}><planeGeometry args={[0.6, 0.6]} /><meshBasicMaterial map={logo} transparent toneMapped={false} /></mesh>}
+            {label && <mesh position={[0, -0.95, 0.05]} renderOrder={20}><planeGeometry args={[1.6, 0.4]} /><meshBasicMaterial map={label} transparent toneMapped={false} depthTest={false} /></mesh>}
           </group>
         </Billboard>
       </Float>
@@ -80,19 +80,19 @@ function Ring() {
   useFrame((_, dt) => { if (g.current) g.current.rotation.y += dt * 0.18; });
   return (
     <group ref={g} rotation={[0.25, 0, 0]}>
-      {tools.map((t, i) => <Node key={t.name} tool={t} angle={(i / tools.length) * Math.PI * 2} radius={3} />)}
-      <mesh rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[3, 0.01, 8, 200]} /><meshBasicMaterial color="#111111" transparent opacity={0.35} /></mesh>
+      {tools.map((t, i) => <Node key={t.name} tool={t} angle={(i / tools.length) * Math.PI * 2} radius={3.4} />)}
+      <mesh rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[3.4, 0.01, 8, 200]} /><meshBasicMaterial color="#111111" transparent opacity={0.35} /></mesh>
     </group>
   );
 }
 
 export default function SkillsOrbit() {
   return (
-    <Canvas camera={{ position: [0, 1.6, 9.5], fov: 38 }} dpr={[1, 1.6]} gl={{ alpha: true, antialias: true }}>
+    <Canvas camera={{ position: [0, 1.6, 10.5], fov: 38 }} dpr={[1, 1.6]} gl={{ alpha: true, antialias: true }}>
       <ambientLight intensity={1.1} />
       <directionalLight position={[3, 5, 4]} intensity={1.2} />
       <Float speed={1.5} floatIntensity={0.8}>
-        <mesh><icosahedronGeometry args={[0.9, 1]} /><meshStandardMaterial color="#111111" wireframe /></mesh>
+        <mesh renderOrder={-10} scale={0.8}><icosahedronGeometry args={[0.9, 1]} /><meshBasicMaterial color="#111111" wireframe transparent opacity={0.25} depthWrite={false} depthTest={false} /></mesh>
       </Float>
       <Ring />
       <OrbitControls enableZoom={false} enablePan={false} minPolarAngle={Math.PI / 3} maxPolarAngle={(Math.PI * 2) / 3} />

@@ -1,6 +1,6 @@
 import { AnimatePresence, MotionConfig, animate, motion, useInView, useMotionValue, useReducedMotion, useScroll, useSpring } from 'framer-motion';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ExternalLink, Github, Linkedin, Mail, Menu, Star, X } from 'lucide-react';
-import { Component, Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Component, Suspense, createContext, lazy, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { tools } from './data/skills';
 import { certifications, profile } from './data/profile';
 // suYetPieces is generated from the linked Figma file by scripts/sync-su-yet.mjs.
@@ -108,11 +108,13 @@ const deskKeys: [string, RoutePath, string, string][] = [
 ];
 
 function Desk() {
+  const role = useContext(RoleContext);
+  const keys = deskKeys.filter(k => !(role === 'designer' && k[0] === 'CODE') && !(role === 'developer' && k[0] === 'DESIGN')).map(k => k[0] === 'WORK' && role === 'developer' ? ['WORK', '/case-study/cursor-ai-hackathon', k[2], '> cat pyan-thone.md ... a weekend build that shipped'] as typeof k : k);
   const [msg, setMsg] = useState("> hello, i'm kaung.\n> i draw the thing, then i code the thing.\n> press a key. any key. (not the red one, there is no red one)");
   return <motion.div className="desk" initial={{ y: 40, opacity: 0, rotate: -8 }} animate={{ y: 0, opacity: 1, rotate: -3 }} transition={{ ...SPRING, delay: .3 }}>
     <div className="sticky">psst — keys work as nav!</div>
     <div className="desk-term"><header><i /><i /><i />kaung.exe</header><pre>{msg}</pre></div>
-    <div className="desk-keys" role="navigation" aria-label="Quick navigation">{deskKeys.map(([label, path, color, line]) => <motion.button key={label} className="key" style={{ '--k': color } as React.CSSProperties}
+    <div className="desk-keys" role="navigation" aria-label="Quick navigation">{keys.map(([label, path, color, line]) => <motion.button key={label} className="key" style={{ '--k': color } as React.CSSProperties}
       initial={{ y: 0, boxShadow: '0 6px 0 #111' }} whileHover={{ y: -2, boxShadow: '0 8px 0 #111' }} whileTap={{ y: 6, boxShadow: '0 0px 0 #111' }} transition={SPRING}
       onMouseEnter={() => setMsg(line)} onFocus={() => setMsg(line)} onClick={() => { setMsg(line); setTimeout(() => go(path), 260); }}>{label}</motion.button>)}</div>
     <div className="sticker">INSERT COIN</div>
@@ -123,12 +125,50 @@ function Reveal({ children, className = '', delay = 0 }: { children: ReactNode; 
   return <motion.div className={className} initial={{ opacity: 0, y: 34 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-8%' }} transition={{ duration: .7, delay, ease: [0.22, 1, 0.36, 1] }}>{children}</motion.div>;
 }
 
-const navItems: [string, RoutePath, string[]][] = [
-  ['Home', '/', ['home']], ['Skills', '/skills', ['skills']], ['Design', '/design', ['design', 'su-yet']],
-  ['Developer', '/developer', ['developer']], ['Case studies', '/case-study/austonian-hub', ['austonian-hub', 'pyan-thone', 'all-projects']], ['Contact', '/contact', ['credentials', 'contact']],
-];
+function ChapterTitle({ no, name, lead, copy }: { no: string; name: string; lead: string; copy?: string }) {
+  const sentence = lead.charAt(0) + lead.slice(1).toLowerCase();
+  return <Reveal><div className="chapter-head"><span className="chapter-no">{no}</span><div><h2><Roll text={name.toUpperCase()} /></h2><p>{sentence}{copy ? ` ${copy}` : ''}</p></div></div></Reveal>;
+}
 
-function SiteHeader() {
+function CaseChapters({ prefix, labels }: { prefix: string; labels: string[] }) {
+  const [active, setActive] = useState(0);
+  useEffect(() => {
+    const io = new IntersectionObserver(entries => {
+      const hit = entries.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+      if (hit) setActive(Number(hit.target.getAttribute('data-ch')));
+    }, { rootMargin: '-25% 0px -60% 0px' });
+    labels.forEach((_, i) => { const el = document.getElementById(`${prefix}-${i + 1}`); if (el) io.observe(el); });
+    return () => io.disconnect();
+  }, [prefix, labels]);
+  return <nav className="chapters" aria-label="Chapters"><small>Chapters</small>{labels.map((l, i) => <button key={l} className={active === i ? 'active' : ''} onClick={() => document.getElementById(`${prefix}-${i + 1}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{l}</button>)}</nav>;
+}
+
+
+type Role = 'designer' | 'developer' | 'all';
+const RoleContext = createContext<Role>('all');
+const roleLabel = (r: Role) => r === 'designer' ? 'Designer' : r === 'developer' ? 'Developer' : 'Everything';
+
+function storedRole(): Role | null {
+  try { const v = sessionStorage.getItem('portfolio-role'); if (v === 'designer' || v === 'developer' || v === 'all') return v; } catch { /* storage blocked */ }
+  const hint = (location.hash.slice(1) || location.pathname).toLowerCase();
+  if (/developer|pyan|cursor/.test(hint)) return 'developer';
+  if (/design|su-yet|donato|austonian/.test(hint)) return 'designer';
+  return null;
+}
+
+function navFor(role: Role): [string, RoutePath, string[]][] {
+  return [
+    ['Home', '/', ['home']], ['Skills', '/skills', ['skills']],
+    ...(role !== 'developer' ? [['Design', '/design', ['design', 'su-yet', 'donato']] as [string, RoutePath, string[]]] : []),
+    ...(role !== 'designer' ? [['Developer', '/developer', ['developer']] as [string, RoutePath, string[]]] : []),
+    ['Case studies', role === 'developer' ? '/case-study/cursor-ai-hackathon' : '/case-study/austonian-hub', role === 'developer' ? ['pyan-thone', 'all-projects'] : role === 'designer' ? ['austonian-hub', 'all-projects'] : ['austonian-hub', 'pyan-thone', 'all-projects']],
+    ['Contact', '/contact', ['credentials', 'contact']],
+  ];
+}
+
+function SiteHeader({ onSwitch }: { onSwitch: () => void }) {
+  const role = useContext(RoleContext);
+  const navItems = navFor(role);
   const [open, setOpen] = useState(false);
   const [current, setCurrent] = useState('home');
   useEffect(() => {
@@ -139,16 +179,42 @@ function SiteHeader() {
     }, { rootMargin: '-40% 0px -50% 0px', threshold: [0, 0.01] });
     ids.forEach(id => { const el = document.getElementById(id); if (el) io.observe(el); });
     return () => io.disconnect();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [role]);
   const isActive = (ids: string[]) => ids.includes(current);
   return <>
     <header className="site-header light">
       <button className="brand" onClick={() => go('/')} aria-label="Kaung Khant Ko portfolio home"><img src="/logo.png" alt="" width={28} height={28} className="brand-mark" />KAUNG KHANT KO / PORTFOLIO</button>
       <nav>{navItems.map(([label, path, ids]) => <button key={path} className={isActive(ids) ? 'active' : ''} onClick={() => go(path)}>{label}</button>)}</nav>
+      <button className="role-switch" onClick={onSwitch} aria-label={`Viewing as ${roleLabel(role)}. Switch role`}>{roleLabel(role)} ⇄</button>
       <button className="menu-button" onClick={() => setOpen(true)} aria-label="Open menu"><Menu /></button>
     </header>
-    <AnimatePresence>{open && <motion.div className="mobile-nav" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}><button className="close" onClick={() => setOpen(false)} aria-label="Close menu"><X /></button>{navItems.map(([label, path], i) => <motion.button key={path} initial={{ x: 30, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: i * .06 }} onClick={() => { setOpen(false); go(path); }}>{label}</motion.button>)}</motion.div>}</AnimatePresence>
+    <AnimatePresence>{open && <motion.div className="mobile-nav" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}><button className="close" onClick={() => setOpen(false)} aria-label="Close menu"><X /></button>{navItems.map(([label, path], i) => <motion.button key={path} initial={{ x: 30, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: i * .06 }} onClick={() => { setOpen(false); go(path); }}>{label}</motion.button>)}<motion.button initial={{ x: 30, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: navItems.length * .06 }} onClick={() => { setOpen(false); onSwitch(); }}>Switch role ⇄</motion.button></motion.div>}</AnimatePresence>
   </>;
+}
+
+function Gate({ onPick }: { onPick: (r: Role) => void }) {
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = prev; };
+  }, []);
+  const choices: { role: Role; title: string; sub: string; color: string }[] = [
+    { role: 'designer', title: 'DESIGNER', sub: 'Branding · UI/UX · posters', color: '#F6C445' },
+    { role: 'developer', title: 'DEVELOPER', sub: 'Web apps · AI · security tools', color: '#c9ef7a' },
+  ];
+  return <div className="gate" role="dialog" aria-modal="true" aria-labelledby="gate-title">
+    <div className="gate-inner">
+      <span className="gate-tag">KAUNG KHANT KO / PORTFOLIO</span>
+      <h1 id="gate-title"><Roll text="WHO'S VISITING?" /></h1>
+      <p>Pick a side. I'll show you the right stuff. You can switch any time.</p>
+      <div className="gate-choices">{choices.map((c, i) => <motion.button key={c.role} className="gate-key" style={{ '--k': c.color } as React.CSSProperties}
+        initial={{ y: 40, opacity: 0, rotate: i ? 3 : -3 }} animate={{ y: 0, opacity: 1, rotate: i ? 2 : -2 }} transition={{ ...SPRING, delay: .3 + i * .1 }}
+        whileHover={{ y: -4 }} whileTap={{ y: 8, boxShadow: '0 0 0 #111' }} onClick={() => onPick(c.role)}>
+        <b>{c.title}</b><small>{c.sub}</small><span>PRESS <ArrowRight /></span></motion.button>)}</div>
+      <button className="gate-all" onClick={() => onPick('all')}>or just show me everything →</button>
+    </div>
+  </div>;
 }
 
 function Footer({ label = 'PORTFOLIO / 2026' }: { label?: string }) {
@@ -190,12 +256,20 @@ function IntroWipe() {
   </div>;
 }
 
+const heroCopy: Record<Role, { kicker: string; lines: [string, string, string]; lead: string; tag: string }> = {
+  all: { tag: 'OPEN TO WEB + DESIGN ROLES', kicker: 'CS STUDENT · JUNIOR GRAPHIC DESIGNER · YANGON', lines: ['DESIGN IT.', 'BUILD IT.', 'SHIP IT.'], lead: "I'm Kaung. I draw the thing, then I code the thing. Branding, UI/UX, full-stack apps and the odd security tool — made with care, shipped on time." },
+  designer: { tag: 'OPEN TO DESIGN ROLES', kicker: 'JUNIOR GRAPHIC DESIGNER · AUSTON COLLEGE · YANGON', lines: ['DRAW IT.', 'BRAND IT.', 'SHIP IT.'], lead: "I'm Kaung. I make ideas feel visible: branding, posters, packaging, social and interfaces that people actually enjoy using." },
+  developer: { tag: 'OPEN TO WEB ROLES', kicker: 'CS STUDENT · FULL-STACK + AI · YANGON', lines: ['CODE IT.', 'BREAK IT.', 'SHIP IT.'], lead: "I'm Kaung. I build practical web apps, AI tools and the odd security toolkit — small, testable pieces, shipped on time." },
+};
+
 function Landing() {
+  const role = useContext(RoleContext);
+  const c = heroCopy[role];
   return <section id="home" className="landing page"><IntroWipe /><div className="hero-3d" aria-hidden="true"><Suspense fallback={null}><SceneGuard><HeroScene /></SceneGuard></Suspense></div>
     <div className="landing-main">
-      <div className="landing-copy"><span className="availability">● OPEN TO WEB + DESIGN ROLES</span><p className="kicker">CS STUDENT · JUNIOR GRAPHIC DESIGNER · YANGON</p>
-        <h1 aria-label="Design it. Build it. Ship it."><Roll text="DESIGN IT." delay={.2} /><br /><Roll text="BUILD IT." delay={.5} /><br /><span className="hl"><Roll text="SHIP IT." delay={.8} /></span></h1>
-        <p className="lead">I'm Kaung. I draw the thing, then I code the thing. Branding, UI/UX, full-stack apps and the odd security tool — made with care, shipped on time.</p></div>
+      <div className="landing-copy" key={role}><span className="availability">● {c.tag}</span><p className="kicker">{c.kicker}</p>
+        <h1 aria-label={c.lines.join(' ')}><Roll text={c.lines[0]} delay={.2} /><br /><Roll text={c.lines[1]} delay={.5} /><br /><span className="hl"><Roll text={c.lines[2]} delay={.8} /></span></h1>
+        <p className="lead">{c.lead}</p></div>
       <Desk />
     </div>
   </section>;
@@ -223,7 +297,7 @@ function DesignRoute() {
     <section className="section forest"><Reveal><SectionTitle index="02" eyebrow="SELECTED PROJECT" title="ONE REAL PROJECT. FULL DEPTH." /></Reveal><motion.article className="project-feature" whileHover={{ y: -5 }}><div className="project-images"><img src="/austonian/home.png" alt="Austonian Hub home screen" /><img src="/austonian/jobs.png" alt="Austonian Hub jobs screen" /></div><div><span>UI/UX CASE STUDY · GD 01</span><h3>AUSTONIAN HUB</h3><p>A single trusted place for the student day. Research, personas, information architecture, wireframes, high-fidelity UI, annotations, and mockups.</p><b>ROLE</b><strong>UI/UX DESIGNER + TEAM LEADER</strong><button className="pill gold" onClick={() => go('/case-study/austonian-hub')}>OPEN FULL CASE STUDY <ArrowRight /></button></div></motion.article></section>
     <section className="section sage"><Reveal><SectionTitle index="03" eyebrow="PRODUCT UI GALLERY" title="SCREEN BY SCREEN." /></Reveal><div className="phone-row">{screens.map(([name, src, note], i) => <motion.article key={name} initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * .06 }}><img src={src} alt={`${name} screen`} /><h3>{name}</h3><p>{note}</p></motion.article>)}</div></section>
     <section className="section blue"><Reveal><SectionTitle index="04" eyebrow="COLLECTION" title="SU YET DESIGNS." copy="A curated hall of editorial poster work for the SUYET publication—shown museum-style with wall labels and a full-size view." /></Reveal><motion.article className="project-feature" whileHover={{ y: -5 }}><div className="project-images su-yet-preview">{suYetPieces.slice(0, 3).map(p => <img key={p.no} src={p.src} alt={`${p.title} poster`} />)}</div><div><span>POSTER SERIES · {suYetPieces.length} WORK{suYetPieces.length === 1 ? '' : 'S'} · SYNCED FROM FIGMA</span><h3>SU YET DESIGNS</h3><p>Technology and privacy ideas as bold, bilingual visual essays—grey palette, one insistent red, English headline over Burmese body copy.</p><b>ROLE</b><strong>DESIGNER + ILLUSTRATOR</strong><button className="pill gold" onClick={() => go('/design/su-yet-designs')}>ENTER THE COLLECTION <ArrowRight /></button></div></motion.article></section>
-    <section id="donato" className="section blue"><Reveal><SectionTitle index="05" eyebrow="PROGRAMME · DONATO DESIGN" title="LEARNING THE CRAFT AT DONATO." copy="A graphic design programme I took part in as a participant." /></Reveal><motion.article className="project-feature donato" whileHover={{ y: -5 }}><div className="donato-badge"><b>DONATO</b><i>DESIGN</i><small>PARTICIPANT · 2025</small></div><div><span>GRAPHIC DESIGN PROGRAMME · PARTICIPANT</span><h3>DONATO DESIGN</h3><p>I joined Donato Design as a participant and finished three courses: the Graphic Design Master Class, Master Adobe Photoshop and Master Adobe Illustrator. Certificates are below.</p><b>ROLE</b><strong>PARTICIPANT · GRAPHIC DESIGN</strong><a className="pill gold" href="https://htetaunghlaing.design/#work-donato" target="_blank" rel="noreferrer">SEE THE DONATO WORK <ExternalLink /></a></div></motion.article></section>
+    <section id="donato" className="section blue"><Reveal><SectionTitle index="05" eyebrow="PROGRAMME · DONATO DESIGN" title="LEARNING THE CRAFT AT DONATO." copy="A design course platform for Yangon, and a project I took part in." /></Reveal><motion.article className="project-feature donato" whileHover={{ y: -5 }}><div className="donato-badge"><b>DONATO</b><i>DESIGN</i><small>PARTICIPANT · 2025</small></div><div><span>GRAPHIC DESIGN PROGRAMME · PARTICIPANT</span><h3>DONATO DESIGN</h3><p>Donato is a course platform concept for aspiring designers in Yangon: structured, affordable lessons for learners, and simple upload and progress tools for instructors. I took part as a participant and finished the Graphic Design Master Class, Master Adobe Photoshop and Master Adobe Illustrator. Full case study by Htet Aung Hlaing.</p><b>ROLE</b><strong>PARTICIPANT · GRAPHIC DESIGN</strong><a className="pill gold" href="https://htetaunghlaing.design/#work-donato" target="_blank" rel="noreferrer">SEE THE DONATO WORK <ExternalLink /></a></div></motion.article></section>
     <section className="section credentials"><Reveal><SectionTitle index="06" eyebrow="DESIGN CERTIFICATES" title="TRAINED TO MAKE. CURIOUS ENOUGH TO KEEP LEARNING." /></Reveal><StaggerGrid className="certificate-grid">{designCerts.map(c => <motion.article variants={fadeUp} key={c.title} whileHover={{ y: -6 }}><small>{c.issued}</small><h3>{c.title}</h3><p>{c.issuer}</p></motion.article>)}</StaggerGrid></section>
   </div>;
 }
@@ -249,16 +323,19 @@ const personas = [
   ['Thaddar Su', 'The announcement checker', 'Priority alerts linked to changes', 'Timely notices with context and next action'],
 ];
 
+const austonianChapters = ['Problem', 'Research', 'Personas', 'Design system', 'User flow', 'Wireframes', 'Final UI', 'Mockups'];
+
 function CaseStudy() {
-  return <div id="austonian-hub" className="page case-page"><section className="case-hero"><div><p>KAUNG KHANT KO / CASE STUDY 01</p><h1>AUSTONIAN HUB</h1><p>One trusted place for classes, deadlines, announcements, identity, benefits, and student services.</p><small>ABOUT THE PRODUCT</small><strong>A mobile student hub for Auston College · HND 2nd Semester · 2026</strong><a className="case-cta" href="#case-study-content">RESEARCH / IA / WIREFRAMES / TESTING / FINAL UI</a></div><motion.img src="/austonian/home.png" alt="Austonian Hub home screen" initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} /></section>
-    <section id="case-study-content" className="case-section cream"><Reveal><SectionTitle index="01" eyebrow="THE PROBLEM + SOLUTION" title="IMPORTANT STUDENT INFORMATION IS FRAGMENTED." /></Reveal><div className="problem-grid"><article className="dark"><small>PROBLEM STATEMENT</small><p>Students move between chats, spreadsheets, emails, and noticeboards to find classes, deadlines, announcements, identity, and opportunities.</p></article><article className="blue"><small>THE SOLUTION</small><p>A single mobile dashboard that makes priority visible, preserves context, and turns notices into clear next actions.</p></article></div><div className="evidence"><b>DESIGN PRINCIPLE</b><span>NOTICE → UNDERSTAND → ACT → CONFIRM</span><strong>65% expected to save 30–60 minutes.</strong></div></section>
-    <section className="case-section blue"><Reveal><SectionTitle index="02" eyebrow="DESIGN PROCESS + RESEARCH" title="RESEARCH BEFORE PIXELS." /></Reveal><div className="process-row">{['DISCOVER', 'DEFINE', 'IDEATE', 'WIREFRAME', 'TEST', 'REFINE'].map((x, i) => <article key={x}><small>0{i + 1}</small><b>{x}</b></article>)}</div><div className="research-grid">{stats.map(([value, label]) => <article key={label}><strong>{value}</strong><span>{label}</span></article>)}</div></section>
-    <section className="case-section cream"><Reveal><SectionTitle index="03" eyebrow="USER RESEARCH · PERSONAS" title="DIFFERENT HABITS. THE SAME TRUST PROBLEM." /></Reveal><div className="persona-grid">{personas.map(([name, type, need, behavior], i) => <article key={name} className={i === 1 ? 'blue' : 'dark'}><span>{name.split(' ').map(x => x[0]).join('')}</span><h3>{name}</h3><small>{type}</small><b>NEEDS</b><p>{need}</p><b>BEHAVIOR</b><p>{behavior}</p></article>)}</div><div className="shared-insight"><b>SHARED NEED</b> One trusted source that makes priority visible without adding another channel.</div></section>
-    <section className="case-section forest"><Reveal><SectionTitle index="04" eyebrow="DESIGN SYSTEM" title="A CLEAR SYSTEM FOR A BUSY STUDENT DAY." /></Reveal><div className="system-showcase"><div><small>COLOR</small><div className="swatches">{colors.map(c => <span key={c} style={{ background: c }}><i>{c}</i></span>)}</div></div><div><small>TYPOGRAPHY</small><h3>INTER</h3><p>Clear hierarchy for headings, labels, body copy, status, and navigation.</p></div></div><div className="principle-row">{['16–20 px radius', 'Clear status colors', 'One primary action', 'Six-route navigation'].map(x => <span key={x}>{x}</span>)}</div></section>
-    <section className="case-section cream"><Reveal><SectionTitle index="05" eyebrow="USER FLOW + INFORMATION ARCHITECTURE" title="ONE CONNECTED STUDENT DAY." /></Reveal><div className="ia-row">{screens.map(([name]) => <span key={name}>{name}</span>)}</div><div className="flow-row">{['OPEN APP', 'SCAN TODAY', 'OPEN PRIORITY', 'VIEW CONTEXT', 'TAKE ACTION'].map((x, i) => <span key={x}>{x}{i < 4 && <ArrowRight />}</span>)}</div><p className="flow-note">Every important item answers: What happened? Why does it matter? What can I do next?</p></section>
-    <section className="case-section blue"><Reveal><SectionTitle index="06" eyebrow="WIREFRAMES" title="STRUCTURE BEFORE STYLE." /></Reveal><div className="wireframe-row">{wireframes.map(([name, src], i) => <motion.article key={name} initial={{ opacity: 0, y: 25 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * .05 }}><img src={src} alt={`${name} low-fidelity screen`} /><b>{name}</b></motion.article>)}</div><div className="decision-note"><b>DESIGN DECISION</b> Navigation stayed fixed across all six routes while content priority changed by task.</div></section>
-    <section className="case-section forest"><Reveal><SectionTitle index="07" eyebrow="FINAL UI + ANNOTATIONS" title="REAL HIGH-FIDELITY SCREENS." /></Reveal><div className="final-row">{screens.map(([name, src], i) => <motion.article key={name} initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * .06 }}><img src={src} alt={`${name} final UI`} /><b>{name}</b></motion.article>)}</div><div className="annotation-grid">{screens.map(([name,, note]) => <article key={name}><b>{name}</b><p>{note}.</p></article>)}</div><div className="fidelity-note"><b>FROM STRUCTURE TO SIGNAL</b> Color and hierarchy were introduced only after the six-route model and priority flow were stable.</div></section>
-    <section className="case-section gold"><Reveal><SectionTitle index="08" eyebrow="MOCKUPS" title="THE SYSTEM, WITHOUT THE GIMMICKS." copy="Real screens shown at readable scale—no device shells and no decorative distortion." /></Reveal><div className="flat-showcase">{[screens[0], screens[2], screens[4]].map(([name, src, note]) => <article key={name}><img src={src} alt={`${name} screen`} /><div><h3>{name}</h3><p>{note}</p></div></article>)}</div></section>
+  return <div id="austonian-hub" className="page case-page"><section className="case-hero"><div><p>KAUNG KHANT KO / CASE STUDY 01</p><h1>AUSTONIAN HUB</h1><p>One trusted place for classes, deadlines, announcements, identity, benefits, and student services.</p><small>ABOUT THE PRODUCT</small><strong>A mobile student hub for Auston College · HND 2nd Semester · 2026</strong><a className="case-cta" href="#austonian-1">RESEARCH / IA / WIREFRAMES / TESTING / FINAL UI</a></div><motion.img src="/austonian/home.png" alt="Austonian Hub home screen" initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} /></section>
+    <div className="case-body"><CaseChapters prefix="austonian" labels={austonianChapters} /><div className="case-main">
+    <section id="austonian-1" data-ch="0" className="chapter"><ChapterTitle no="01" name="Problem" lead="IMPORTANT STUDENT INFORMATION IS FRAGMENTED." /><div className="problem-grid"><article className="dark"><small>PROBLEM STATEMENT</small><p>Students move between chats, spreadsheets, emails, and noticeboards to find classes, deadlines, announcements, identity, and opportunities.</p></article><article className="blue"><small>THE SOLUTION</small><p>A single mobile dashboard that makes priority visible, preserves context, and turns notices into clear next actions.</p></article></div><div className="evidence"><b>DESIGN PRINCIPLE</b><span>NOTICE → UNDERSTAND → ACT → CONFIRM</span><strong>65% expected to save 30–60 minutes.</strong></div></section>
+    <section id="austonian-2" data-ch="1" className="chapter"><ChapterTitle no="02" name="Research" lead="RESEARCH BEFORE PIXELS." /><div className="process-row">{['DISCOVER', 'DEFINE', 'IDEATE', 'WIREFRAME', 'TEST', 'REFINE'].map((x, i) => <article key={x}><small>0{i + 1}</small><b>{x}</b></article>)}</div><div className="research-grid">{stats.map(([value, label]) => <article key={label}><strong>{value}</strong><span>{label}</span></article>)}</div></section>
+    <section id="austonian-3" data-ch="2" className="chapter"><ChapterTitle no="03" name="Personas" lead="DIFFERENT HABITS. THE SAME TRUST PROBLEM." /><div className="persona-grid">{personas.map(([name, type, need, behavior], i) => <article key={name} className={i === 1 ? 'blue' : 'dark'}><span>{name.split(' ').map(x => x[0]).join('')}</span><h3>{name}</h3><small>{type}</small><b>NEEDS</b><p>{need}</p><b>BEHAVIOR</b><p>{behavior}</p></article>)}</div><div className="shared-insight"><b>SHARED NEED</b> One trusted source that makes priority visible without adding another channel.</div></section>
+    <section id="austonian-4" data-ch="3" className="chapter"><ChapterTitle no="04" name="Design system" lead="A CLEAR SYSTEM FOR A BUSY STUDENT DAY." /><div className="system-showcase"><div><small>COLOR</small><div className="swatches">{colors.map(c => <span key={c} style={{ background: c }}><i>{c}</i></span>)}</div></div><div><small>TYPOGRAPHY</small><h3>INTER</h3><p>Clear hierarchy for headings, labels, body copy, status, and navigation.</p></div></div><div className="principle-row">{['16–20 px radius', 'Clear status colors', 'One primary action', 'Six-route navigation'].map(x => <span key={x}>{x}</span>)}</div></section>
+    <section id="austonian-5" data-ch="4" className="chapter"><ChapterTitle no="05" name="User flow" lead="ONE CONNECTED STUDENT DAY." /><div className="ia-row">{screens.map(([name]) => <span key={name}>{name}</span>)}</div><div className="flow-row">{['OPEN APP', 'SCAN TODAY', 'OPEN PRIORITY', 'VIEW CONTEXT', 'TAKE ACTION'].map((x, i) => <span key={x}>{x}{i < 4 && <ArrowRight />}</span>)}</div><p className="flow-note">Every important item answers: What happened? Why does it matter? What can I do next?</p></section>
+    <section id="austonian-6" data-ch="5" className="chapter"><ChapterTitle no="06" name="Wireframes" lead="STRUCTURE BEFORE STYLE." /><div className="wireframe-row">{wireframes.map(([name, src], i) => <motion.article key={name} initial={{ opacity: 0, y: 25 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * .05 }}><img src={src} alt={`${name} low-fidelity screen`} /><b>{name}</b></motion.article>)}</div><div className="decision-note"><b>DESIGN DECISION</b> Navigation stayed fixed across all six routes while content priority changed by task.</div></section>
+    <section id="austonian-7" data-ch="6" className="chapter"><ChapterTitle no="07" name="Final UI" lead="REAL HIGH-FIDELITY SCREENS." /><div className="final-row">{screens.map(([name, src], i) => <motion.article key={name} initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * .06 }}><img src={src} alt={`${name} final UI`} /><b>{name}</b></motion.article>)}</div><div className="annotation-grid">{screens.map(([name,, note]) => <article key={name}><b>{name}</b><p>{note}.</p></article>)}</div><div className="fidelity-note"><b>FROM STRUCTURE TO SIGNAL</b> Color and hierarchy were introduced only after the six-route model and priority flow were stable.</div></section>
+    <section id="austonian-8" data-ch="7" className="chapter"><ChapterTitle no="08" name="Mockups" lead="THE SYSTEM, WITHOUT THE GIMMICKS." copy="Real screens shown at readable scale—no device shells and no decorative distortion." /><div className="flat-showcase">{[screens[0], screens[2], screens[4]].map(([name, src, note]) => <article key={name}><img src={src} alt={`${name} screen`} /><div><h3>{name}</h3><p>{note}</p></div></article>)}</div></section></div></div>
   </div>;
 }
 
@@ -277,30 +354,33 @@ const hackSolutions: [string, string][] = [
   ['ONE ACCOUNT, TWO MODES', 'Buy and sell from the same profile. Sellers get a storefront, listing tools, and an orders and revenue dashboard.'],
 ];
 
+const pyanChapters = ['Problem', 'Research', 'Solution', 'Demo'];
+
 function HackathonCaseStudy() {
   return <div id="pyan-thone" className="page case-page">
     <section className="case-hero">
-      <div><p>KAUNG KHANT KO / CASE STUDY 02</p><h1>PYAN THONE</h1><p>A trusted second-hand marketplace where an item's condition and the seller's history are visible before you buy.</p><small>ABOUT THE PROJECT</small><strong>Cursor AI Hackathon Myanmar · UI/UX + Frontend · August 2026 · Team lead</strong><a className="case-cta" href="#hack-content">PROBLEM / RESEARCH / SLOGAN / SOLUTIONS / DEMO</a></div>
+      <div><p>KAUNG KHANT KO / CASE STUDY 02</p><h1>PYAN THONE</h1><p>A trusted second-hand marketplace where an item's condition and the seller's history are visible before you buy.</p><small>ABOUT THE PROJECT</small><strong>Cursor AI Hackathon Myanmar · UI/UX + Frontend · August 2026 · Team lead</strong><a className="case-cta" href="#pyan-1">PROBLEM / RESEARCH / SLOGAN / SOLUTIONS / DEMO</a></div>
       <aside className="case-brand"><img src="/pyan-thone/logo.webp" alt="Pyan Thone logo" width={300} height={300} /><span className="tag-condition">CONDITION: GOOD ✓</span><span className="tag-trust">SELLER TRUST ★★★★★</span><span className="tag-note">ပြန်သုံး = use again</span></aside>
     </section>
-    <section id="hack-content" className="case-section cream"><Reveal><SectionTitle index="01" eyebrow="THE PROBLEM" title="SECOND-HAND TRADING RUNS ON BLIND TRUST." /></Reveal>
+    <div className="case-body"><CaseChapters prefix="pyan" labels={pyanChapters} /><div className="case-main">
+    <section id="pyan-1" data-ch="0" className="chapter"><ChapterTitle no="01" name="Problem" lead="SECOND-HAND TRADING RUNS ON BLIND TRUST." />
       <div className="problem-grid"><article className="dark"><small>FOR BUYERS</small><p>Listings hide defects, seller history is invisible, and payment happens before you can inspect anything. People overpay for worse-than-described items and have nowhere to take a dispute.</p></article><article className="blue"><small>FOR SELLERS</small><p>Honest sellers have no way to prove it. They compete on price with scammers and lose deals over trust they never had a chance to build.</p></article></div>
       <div className="evidence"><b>THE GAP</b><span>NO CONDITION EVIDENCE · NO SELLER HISTORY · NO PROTECTION</span><strong>Trust is assumed, never shown.</strong></div>
     </section>
-    <section className="case-section blue"><Reveal><SectionTitle index="02" eyebrow="RESEARCH" title="WE ASKED PEOPLE WHO ACTUALLY BUY AND SELL USED." /></Reveal>
+    <section id="pyan-2" data-ch="1" className="chapter"><ChapterTitle no="02" name="Research" lead="WE ASKED PEOPLE WHO ACTUALLY BUY AND SELL USED." />
       <div className="process-row">{['TALK', 'MAP PAIN', 'PRIORITISE', 'PROTOTYPE', 'BUILD', 'DEMO'].map((x, i) => <article key={x}><small>0{i + 1}</small><b>{x}</b></article>)}</div>
       <div className="research-grid">{hackResearch.map(([value, label]) => <article key={label}><strong>{value}</strong><span>{label}</span></article>)}</div>
     </section>
-    <section className="case-section forest"><div className="slogan-band"><Reveal><h2>Give your belongings a <em>new life</em>.</h2></Reveal><p>Pyan Thone — ပြန်သုံး, “use again.” The name is the promise: nothing good gets thrown away while someone nearby still wants it.</p></div></section>
-    <section className="case-section cream"><Reveal><SectionTitle index="03" eyebrow="THE SOLUTION" title="MAKE TRUST VISIBLE BEFORE THE SALE." /></Reveal>
+    <section className="chapter slogan-chapter"><div className="slogan-band"><Reveal><h2>Give your belongings a <em>new life</em>.</h2></Reveal><p>Pyan Thone — ပြန်သုံး, “use again.” The name is the promise: nothing good gets thrown away while someone nearby still wants it.</p></div></section>
+    <section id="pyan-3" data-ch="2" className="chapter"><ChapterTitle no="03" name="Solution" lead="MAKE TRUST VISIBLE BEFORE THE SALE." />
       <div className="system-flow"><FlowFill />{hackSolutions.map(([title, body], i) => <article key={title}><span>0{i + 1}</span><h3>{title}</h3><p>{body}</p></article>)}</div>
       <div className="principle-row">{['Condition badge on every card', 'Distance + rating at a glance', 'EN / မြန်မာ toggle', 'Payment held in escrow'].map(x => <span key={x}>{x}</span>)}</div>
     </section>
-    <section className="case-section blue"><Reveal><SectionTitle index="04" eyebrow="DEMO" title="TRY THE LIVE PROTOTYPE." copy="Built inside the hackathon window with Cursor—front to back, bilingual, deployed." /></Reveal>
+    <section id="pyan-4" data-ch="3" className="chapter"><ChapterTitle no="04" name="Demo" lead="TRY THE LIVE PROTOTYPE." copy="Built inside the hackathon window with Cursor—front to back, bilingual, deployed." />
       <div className="demo-cta"><div><h3>pyan-thone-sigma.vercel.app</h3><p>Walk the buyer marketplace, open the seller dashboard, and flip the EN / မြန်မာ toggle.</p></div><a href="https://pyan-thone-sigma.vercel.app" target="_blank" rel="noreferrer">OPEN LIVE DEMO <ExternalLink /></a></div>
       <div className="flow-row">{['HOME', 'MARKETPLACE', 'PRODUCT + CONDITION', 'OFFER + CHAT', 'SELLER DASHBOARD'].map((x, i) => <span key={x}>{x}{i < 4 && <ArrowRight />}</span>)}</div>
     </section>
-    
+    </div></div>
   </div>;
 }
 
@@ -347,7 +427,7 @@ function SkillsSection() {
     <Reveal><SectionTitle index="★" eyebrow="MY TOOLKIT" title="THE TOOLS I PLAY WITH." copy="Drag the orbit, poke a tile. Design apps for making things look right, AI tools for making them ship faster." /></Reveal>
     <div className="skills-layout">
       <div className="skills-3d"><Suspense fallback={<div className="lanyard-fallback" />}><SceneGuard><SkillsOrbit /></SceneGuard></Suspense></div>
-      <StaggerGrid className="skill-grid">{tools.map((t, i) => <motion.article key={t.name} variants={fadeUp} className="skill-card" style={{ '--tool': t.color, rotate: [-4, 3, -3, 5, -5, 3, -4][i] } as unknown as React.CSSProperties} whileHover={{ y: -8, rotate: 0, scale: 1.04 }} whileTap={{ scale: .97 }}>
+      <StaggerGrid className="skill-grid">{tools.map((t, i) => <motion.article key={t.name} variants={fadeUp} className="skill-card" style={{ '--tool': t.color, rotate: [-4, 3, -3, 5, -5, 3, -4, 4, -3][i % 9] } as unknown as React.CSSProperties} whileHover={{ y: -8, rotate: 0, scale: 1.04 }} whileTap={{ scale: .97 }}>
         <motion.span className="skill-mark" animate={{ y: [0, -6, 0], rotate: [0, i % 2 ? 6 : -6, 0] }} transition={{ duration: 3 + i * .4, repeat: Infinity, ease: 'easeInOut' }}><img src={t.logo} alt="" width={30} height={30} /></motion.span>
         <h3>{t.name}</h3><small>{t.group}</small><p>{t.note}</p>
       </motion.article>)}</StaggerGrid>
@@ -357,8 +437,13 @@ function SkillsSection() {
 }
 
 function AllProjects() {
+  const role = useContext(RoleContext);
   const gh = useGitHub();
   const code = gh.repos.filter(r => r.name.toLowerCase() !== gh.login.toLowerCase());
+  const live = [
+    { title: 'KiiiShop', logo: '/projects/kiiishop.png', tag: 'Live product · KiiiDev', text: 'Buy ChatGPT, Claude, CapCut, Spotify and game top-ups in Myanmar. Prices in MMK, pay with KBZPay, AYA Pay, UAB Pay or Wave Money.', url: 'https://shop.kiiidev.com/shop' },
+    { title: 'The Meet Point', logo: '/projects/meetpoint.svg', tag: 'Live product · KiiiDev', text: 'Discover hackathons, competitions, workshops and technology opportunities across Myanmar and beyond.', url: 'https://meetpoint.kiiidev.com' },
+  ];
   const design = [
     { title: 'Austonian Hub', tag: 'UI/UX case study', text: 'Mobile student hub for Auston College: research, IA, wireframes and final UI.', go: '/case-study/austonian-hub' as RoutePath },
     { title: 'Su Yet Designs', tag: 'Poster series', text: 'Bilingual editorial posters for the SUYET tech publication.', go: '/design/su-yet-designs' as RoutePath },
@@ -366,11 +451,13 @@ function AllProjects() {
     { title: 'Pyan Thone', tag: 'Hackathon · UI/UX + frontend', text: 'Trusted second-hand marketplace built at Cursor AI Hackathon Myanmar.', go: '/case-study/cursor-ai-hackathon' as RoutePath },
   ];
   return <section id="all-projects" className="section cream all-projects">
-    <Reveal><SectionTitle index="∞" eyebrow="ALL PROJECTS" title="EVERYTHING I'VE MADE SO FAR." copy={`${design.length} design projects and ${code.length} code projects, straight from github.com/${gh.login}.`} /></Reveal>
-    <h3 className="project-group">DESIGN</h3>
-    <StaggerGrid className="project-list">{design.map(d => <motion.button key={d.title} variants={fadeUp} className="project-chip" whileHover={{ y: -6, rotate: -1 }} onClick={() => go(d.go)}><small>{d.tag}</small><h4>{d.title}</h4><p>{d.text}</p><b>OPEN <ArrowRight /></b></motion.button>)}</StaggerGrid>
-    <h3 className="project-group">CODE</h3>
-    <StaggerGrid className="project-list">{code.map(r => <motion.article key={r.name} variants={fadeUp} className="project-chip" whileHover={{ y: -6, rotate: 1 }}><small>{r.language || 'Project'}</small><h4>{r.name.replace(/[-_]/g, ' ')}</h4><p>{r.description ? (r.description.length > 110 ? r.description.slice(0, 107) + '…' : r.description) : 'Personal build on GitHub.'}</p><div className="repo-links"><a href={r.url} target="_blank" rel="noreferrer">CODE <Github /></a>{r.homepage && <a href={r.homepage} target="_blank" rel="noreferrer">LIVE <ExternalLink /></a>}</div></motion.article>)}</StaggerGrid>
+    <Reveal><SectionTitle index="∞" eyebrow="ALL PROJECTS" title="EVERYTHING I'VE MADE SO FAR." copy={role === 'designer' ? `${design.length} design projects, from posters to a full product case study.` : role === 'developer' ? `${code.length + live.length} code and live projects, straight from github.com/${gh.login}.` : `${design.length} design projects and ${code.length + live.length} code and live projects, straight from github.com/${gh.login}.`} /></Reveal>
+    {role !== 'developer' && <><h3 className="project-group">DESIGN</h3>
+    <StaggerGrid className="project-list">{design.map(d => <motion.button key={d.title} variants={fadeUp} className="project-chip" whileHover={{ y: -6, rotate: -1 }} onClick={() => go(d.go)}><small>{d.tag}</small><h4>{d.title}</h4><p>{d.text}</p><b>OPEN <ArrowRight /></b></motion.button>)}</StaggerGrid></>}
+    {role !== 'designer' && <><h3 className="project-group">LIVE PRODUCTS</h3>
+    <StaggerGrid className="project-list live-list">{live.map(l => <motion.a key={l.title} variants={fadeUp} className="project-chip live-chip" href={l.url} target="_blank" rel="noreferrer" whileHover={{ y: -6, rotate: -1 }}><img src={l.logo} alt={`${l.title} logo`} width={56} height={56} /><small>{l.tag}</small><h4>{l.title}</h4><p>{l.text}</p><b>VISIT LIVE <ExternalLink /></b></motion.a>)}</StaggerGrid></>}
+    {role !== 'designer' && <><h3 className="project-group">CODE</h3>
+    <StaggerGrid className="project-list">{code.map(r => <motion.article key={r.name} variants={fadeUp} className="project-chip" whileHover={{ y: -6, rotate: 1 }}><small>{r.language || 'Project'}</small><h4 className={r.name.length > 13 ? 'long' : ''}>{r.name.replace(/[-_]/g, ' ')}</h4><p>{r.description ? (r.description.length > 110 ? r.description.slice(0, 107) + '…' : r.description) : 'Personal build on GitHub.'}</p><div className="repo-links"><a href={r.url} target="_blank" rel="noreferrer">CODE <Github /></a>{r.homepage && <a href={r.homepage} target="_blank" rel="noreferrer">LIVE <ExternalLink /></a>}</div></motion.article>)}</StaggerGrid></>}
   </section>;
 }
 
@@ -452,15 +539,29 @@ function Cursor() {
 function App() {
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, { stiffness: 140, damping: 30, restDelta: .001 });
+  const [role, setRole] = useState<Role | null>(storedRole);
+  const pick = (r: Role) => {
+    try { sessionStorage.setItem('portfolio-role', r); } catch { /* storage blocked */ }
+    setRole(r);
+    window.scrollTo({ top: 0 });
+  };
+  const openGate = () => { try { sessionStorage.removeItem('portfolio-role'); } catch { /* storage blocked */ } setRole(null); };
   useEffect(() => {
+    if (!role) return;
     const hash = location.hash.slice(1);
     const legacy = (Object.entries(sectionFor) as [RoutePath, string][]).find(([path]) => path !== '/' && location.pathname.replace(/\/+$/, '') === path)?.[1];
     const id = hash || legacy;
     if (id) setTimeout(() => document.getElementById(id)?.scrollIntoView(), 120);
-  }, []);
-  return <MotionConfig reducedMotion="user"><a className="skip-link" href="#main">Skip to content</a><Cursor /><motion.div className="scroll-progress" style={{ scaleX }} /><ScrollRing /><SiteHeader />
-    <main id="main"><Landing /><SkillsSection /><DesignRoute /><SuYetDesigns /><DeveloperRoute /><CaseStudy /><HackathonCaseStudy /><AllProjects /><CredentialsLanyard /></main>
-    <Footer label="KAUNG KHANT KO / PORTFOLIO 2026" /></MotionConfig>;
+  }, [role]);
+  if (!role) return <MotionConfig reducedMotion="user"><Gate onPick={pick} /></MotionConfig>;
+  return <RoleContext.Provider value={role}><MotionConfig reducedMotion="user"><a className="skip-link" href="#main">Skip to content</a><Cursor /><motion.div className="scroll-progress" style={{ scaleX }} /><ScrollRing /><SiteHeader onSwitch={openGate} />
+    <main id="main"><Landing /><SkillsSection />
+      {role !== 'developer' && <><DesignRoute /><SuYetDesigns /><CaseStudy /></>}
+      {role !== 'designer' && <><DeveloperRoute /><HackathonCaseStudy /></>}
+      <AllProjects />
+      {role !== 'designer' && <CredentialsLanyard />}
+    </main>
+    <Footer label="KAUNG KHANT KO / PORTFOLIO 2026" /></MotionConfig></RoleContext.Provider>;
 }
 
 export default App;
